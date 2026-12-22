@@ -2,7 +2,8 @@
 import io
 import re
 import zipfile
-import xml.etree.ElementTree as ET
+
+from defusedxml.ElementTree import fromstring as safe_fromstring  # rejects DTDs and entities
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 NUMBERED = re.compile(r"^(\d+(\.\d+)*\.?|step\s+\d+\b)", re.I)
@@ -12,8 +13,14 @@ def _looks_like_heading(text):
     return len(text) < 90 and not text.endswith(".") and bool(NUMBERED.match(text))
 
 
+MAX_XML_BYTES = 50_000_000  # guards against zip bombs
+
+
 def _docx_paragraphs(data):
-    root = ET.fromstring(zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml"))
+    archive = zipfile.ZipFile(io.BytesIO(data))
+    if archive.getinfo("word/document.xml").file_size > MAX_XML_BYTES:
+        raise ValueError("document.xml too large")
+    root = safe_fromstring(archive.read("word/document.xml"), forbid_dtd=True)
     for p in root.iter(W + "p"):
         text = "".join(t.text or "" for t in p.iter(W + "t")).strip()
         if not text:

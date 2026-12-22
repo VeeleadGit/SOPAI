@@ -112,7 +112,9 @@ def procedure_ask(body):
     reply = chat_json(ANSWER_PROMPT, json.dumps({"question": question, "procedures": payload}, ensure_ascii=False))
 
     by_id = {r["stepId"]: (doc_id, r) for doc_id, p in chosen.items() for r in p["rows"]}
-    steps = [_public_step(by_id[s][1], by_id[s][0]) for s in dict.fromkeys(reply.get("stepIds", [])) if s in by_id]
+    # Safety checks and tools are returned in their own lists, so keep them out of the numbered steps.
+    steps = [_public_step(by_id[s][1], by_id[s][0]) for s in dict.fromkeys(reply.get("stepIds", []))
+             if s in by_id and by_id[s][1]["type"] not in ("SafetyCheck", "Tool")]
     if not reply.get("found") or not steps:
         logging.info("procedure_ask not_found (picked %s)", ids)
         return {"found": False, "answer": NOT_FOUND, "procedures": [], "steps": [], "safetyChecks": [], "tools": []}
