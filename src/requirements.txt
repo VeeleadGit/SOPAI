@@ -1,0 +1,2 @@
+azure-functions==1.21.3
+pypdf==5.1.0

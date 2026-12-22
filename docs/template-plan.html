@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOPAI Azure template plan</title>
+<meta name="claude:search" content="A plan for a one-click Deploy to Azure template that installs a policy and procedure AI backend into a customer's own Azure subscription. It walks through what happens after the button is clicked, step by step, what the form asks, what Azure creates automatically and the few manual steps left. Laid out as a numbered click-through flow with resource and task lists.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0b1f4b,#e8ecf6);--soft:light-dark(#4a5a7d,#a9b4cf);--band:#0b1f4b;--panel:light-dark(#f2f4f9,#0e1a3a);--line:light-dark(#d9deea,#1d2b52);--acc:#e0115f;--ok:light-dark(#0a7d4f,#4fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);font-weight:700}
+h3{font-size:18px;font-weight:700}
+p{max-width:70ch;margin:0 0 1em}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:#fff}
+.top p{color:#d5dcef;font-size:18px}
+.top .lead{color:#fff;font-size:20px;font-weight:500}
+.meter{display:flex;height:40px;border-radius:8px;overflow:hidden;margin:22px 0 8px;max-width:760px;font-weight:700;font-size:15px}
+.meter div{display:flex;align-items:center;padding:0 14px;white-space:nowrap}
+.auto{background:#fff;color:var(--band);flex:9}.man{background:var(--acc);color:#fff;flex:1.6}
+.legend{font-size:14px;color:#c9d2ea;max-width:760px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{display:flex;gap:18px;flex-wrap:nowrap;overflow-x:auto;padding:14px max(5vw,16px);border-bottom:1px solid var(--line);font-weight:500}
+nav a{color:var(--ink);text-decoration:none;flex:none}nav a:hover{color:var(--acc)}
+.flow{display:grid;gap:0;counter-reset:s;margin-top:8px}
+.st{display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--line)}
+.st:last-child{border:0}
+.num{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 18px "Red Hat Display",sans-serif;background:var(--panel);color:var(--ink);border:2px solid var(--line)}
+.st.m .num{background:var(--acc);color:#fff;border-color:var(--acc)}
+.st.a .num{background:var(--band);color:#fff;border-color:var(--band)}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:20px;margin-left:8px;vertical-align:2px}
+.tag.a{background:var(--panel);color:var(--ink);border:1px solid var(--line)}.tag.m{background:var(--acc);color:#fff}
+.st p{margin:.2em 0 0;color:var(--soft)}
+.who{font-size:14px;color:var(--soft);margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:22px}
+.card{background:var(--panel);border-radius:12px;padding:22px}
+.card ul{margin:0;padding-left:1.1em}.card li{margin:.35em 0}
+.alt{background:var(--panel)}
+.alt .card{background:var(--bg)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Red Hat Display",sans-serif;font-size:15px}
+td small{color:var(--soft)}
+.scroll{overflow-x:auto}
+code{font-size:.92em;background:var(--panel);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+.answer{border-left:4px solid var(--acc);padding:4px 0 4px 18px;margin:0 0 18px}
+.answer p{font-size:18px;margin:0}
+.btn{display:inline-flex;align-items:center;gap:10px;background:#0078d4;color:#fff;font-weight:700;padding:10px 16px;border-radius:6px;font-size:15px}
+.mock{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.mock .bar{background:var(--band);color:#fff;padding:10px 16px;font-weight:700;font-size:15px}
+.mock .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 12px;overflow-x:auto}
+.mock .tabs span{padding:10px 10px;font-size:14px;flex:none;color:var(--soft)}
+.mock .tabs span.on{color:var(--ink);font-weight:700;border-bottom:3px solid var(--acc)}
+.fields{padding:14px 16px;display:grid;gap:10px}
+.f{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:12px;align-items:center;font-size:15px}
+.f b{font-weight:500}
+.f span{border:1px solid var(--line);border-radius:6px;padding:7px 10px;color:var(--soft);overflow-wrap:anywhere}
+.risk li{margin:.5em 0}
+.foot{font-size:14px;color:var(--soft)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}.f{grid-template-columns:1fr;gap:4px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top"><div class="in">
+  <h1>One click installs SOPAI in a customer's Azure</h1>
+  <p class="lead">A "Deploy to Azure" button on our public GitHub repo opens the Azure portal, asks for a few details and builds an exact copy of our setup: Employee AI, Management AI and Procedure AI, each customer in their own new resource group.</p>
+  <div class="meter" role="img" aria-label="About 90 percent automatic, about 10 percent manual">
+    <div class="auto">About 90% automatic</div><div class="man">About 10% manual</div>
+  </div>
+  <div class="legend"><span>Azure builds everything, installs the code and sets permissions</span><span>Admin consent (if needed) + paste key into SPFx</span></div>
+</div></header>
+
+<nav aria-label="Sections">
+  <a href="#click">What happens on click</a><a href="#form">The form</a><a href="#builds">What Azure builds</a><a href="#lists">How the AI finds the lists</a><a href="#manual">Manual 10%</a><a href="#work">Our build work</a><a href="#repo">GitHub repo</a><a href="#decisions">Decisions and risks</a>
+</nav>
+
+<section class="band" id="click"><div class="in">
+  <h2>What happens when a customer clicks the button</h2>
+  <p>Ten steps from the button to a working AI. Navy steps run by themselves; pink steps need a person.</p>
+  <div class="grid" style="align-items:start">
+    <div class="flow" id="flow"></div>
+    <div>
+      <p style="margin-top:18px"><span class="btn">Deploy to Azure</span></p>
+      <p class="foot">The button on the GitHub README. It links to <code>portal.azure.com/#create/Microsoft.Template/uri/…</code> with our template file and our custom form.</p>
+      <div class="mock" aria-label="Preview of the deploy form">
+        <div class="bar">Deploy SOPAI – Policy and Procedure AI</div>
+        <div class="tabs"><span class="on">Basics</span><span>AI model</span><span>SharePoint</span><span>Review + create</span></div>
+        <div class="fields" id="mockf"></div>
+      </div>
+      <p class="foot" style="margin-top:8px">Form preview, example values.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="form"><div class="in">
+  <h2>The form asks only eight things</h2>
+  <p>Everything else, from names and settings to permissions and code, is worked out by the template.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Tab</th><th>Field</th><th>Default</th><th>Why it is needed</th></tr></thead>
+    <tbody id="fields"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="builds"><div class="in">
+  <h2>Azure builds seven pieces</h2>
+  <p>Names are made from the short name plus a unique ending, because these names must be unique across all of Azure.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Piece</th><th>Customer copy (example)</th><th>Set up automatically</th></tr></thead>
+    <tbody id="res"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band alt" id="lists"><div class="in">
+  <h2>The AI finds the lists by name, so nobody types list IDs</h2>
+  <div class="answer"><p>Customers give only the SharePoint <b>site address</b>. The SPFx package creates the lists with our standard names, and the AI looks them up by those names. No list IDs or library URLs are passed around.</p></div>
+  <div class="grid">
+    <div class="card">
+      <h3>How it works</h3>
+      <ul>
+        <li>The form asks for the Policy site URL and, optionally, the Procedure site URL.</li>
+        <li>The AI opens each site and looks for the list names below.</li>
+        <li>The AI-Processed library is created by the AI itself on its first run.</li>
+        <li>The CORS setting is filled in from the site address, e.g. <code>https://contoso.sharepoint.com</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Names the SPFx package must create</h3>
+      <ul>
+        <li>Policy site: <code>Policy Documents</code>, <code>Procedure Documents</code>, <code>Policy Departments</code>, <code>Policy Categories</code> (with the <code>VL_</code> columns)</li>
+        <li>Procedure site: <code>Procedures</code> library, <code>Procedure Steps</code> list (with the <code>PI_</code> columns)</li>
+        <li>Created by the AI: <code>AI-Processed</code></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Setup check: no guessing</h3>
+      <p>A new endpoint, <code>/api/setup/check</code>, tells the customer exactly what is ready and what is missing, for example "Procedure Steps list not found" or "column VL_Status missing", plus whether SharePoint permission and OpenAI work.</p>
+      <p class="foot">If a customer uses different list names, optional "advanced" fields in the form let them override each name.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="manual"><div class="in">
+  <h2>The manual 10%: three short jobs</h2>
+  <div class="grid">
+    <div class="card"><h3>1. SharePoint permission (only if needed)</h3><p>The Function App's own identity needs the Microsoft Graph permission <code>Sites.ReadWrite.All</code> (write is needed for the AI-Processed library). If the person who clicked is a Global Admin or Privileged Role Admin, the template grants it automatically. Otherwise the final page shows one ready-made command for their admin. It takes about 1 minute.</p></div>
+    <div class="card"><h3>2. Copy the key into SPFx</h3><p>Azure portal → the new Function App → Functions → App keys → copy <code>default</code> → paste into the SPFx AI settings with the API address shown on the final page.</p></div>
+    <div class="card"><h3>3. Run the setup check</h3><p>Open the setup check link from the final page. All green means the three bots are ready. Anything red names exactly what to fix.</p></div>
+  </div>
+  <p class="foot" style="margin-top:18px">No app registration and no client secret: the Function App signs in to SharePoint with its own managed identity, so nothing expires and nothing needs renewing.</p>
+</div></section>
+
+<section class="band alt" id="work"><div class="in">
+  <h2>What our team builds, in order</h2>
+  <div class="flow" id="work-list"></div>
+</div></section>
+
+<section class="band" id="repo"><div class="in">
+  <h2>What goes into the SOPAI GitHub repo</h2>
+  <p>Repo: <a href="https://github.com/VeeleadGit/SOPAI">github.com/VeeleadGit/SOPAI</a> (public). No keys, secrets or tenant IDs are committed.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Path</th><th>What it is</th></tr></thead>
+    <tbody id="files"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band alt" id="decisions"><div class="in">
+  <h2>Decisions taken and risks to test first</h2>
+  <div class="grid">
+    <div class="card"><h3>Decided</h3><ul id="dec"></ul></div>
+    <div class="card"><h3>To verify early in the build</h3><ul class="risk" id="risk"></ul></div>
+  </div>
+  <p class="foot" style="margin-top:20px">Times are estimates until tested in a clean subscription.</p>
+</div></section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const steps=[
+ ['m','Click "Deploy to Azure"','Customer opens our GitHub page and clicks the button. The Azure portal opens and asks them to sign in.','Subscription Owner'],
+ ['m','Fill the form (about 2 minutes)','Short name, new resource group, region, AI model, SharePoint site address(es). Then Review + create → Create.','Subscription Owner'],
+ ['a','Azure checks the form','Validates names, region and that the chosen model has quota. Clear error message if not.',''],
+ ['a','New resource group + Azure OpenAI','Creates the resource group, the OpenAI resource and the model deployment with the chosen capacity.',''],
+ ['a','Key Vault, Storage, Application Insights','Creates the supporting pieces exactly as in our project.',''],
+ ['a','Function App + settings','Creates the Function App (Flex Consumption, Python 3.12), fills every setting, turns on its managed identity and sets CORS to their SharePoint.',''],
+ ['a','Permissions','Gives the Function App access to OpenAI and Key Vault, and tries to grant the SharePoint permission.',''],
+ ['a','Installs our code','Downloads the released code package from GitHub and installs it. All bots and the nightly job go live. Steps 3 to 8 take about 5 to 8 minutes.',''],
+ ['m','Admin grants SharePoint access (only if step 7 could not)','The final page shows one command for a Global Admin to run.','Tenant admin'],
+ ['m','Run setup check, copy key into SPFx','Open the setup check link; when all green, paste the API address and key into the SPFx settings. Done.','SPFx admin']
+];
+document.getElementById('flow').innerHTML=steps.map((s,i)=>`<div class="st ${s[0]}"><div class="num">${i+1}</div><div><h3>${esc(s[1])}<span class="tag ${s[0]}">${s[0]==='a'?'Automatic':'Manual'}</span></h3><p>${esc(s[2])}</p>${s[3]?`<div class="who">Who: ${esc(s[3])}</div>`:''}</div></div>`).join('');
+
+const mock=[['Subscription','Contoso Production'],['Resource group','(new) rg-sopai-contoso'],['Region','West Europe'],['Short name','contoso'],['AI model','gpt-5.4-mini (available here)'],['Policy site','https://contoso.sharepoint.com/sites/Policies']];
+document.getElementById('mockf').innerHTML=mock.map(m=>`<div class="f"><b>${esc(m[0])}</b><span>${esc(m[1])}</span></div>`).join('');
+
+const fields=[
+ ['Basics','Subscription','Their choice','Where the resources are billed'],
+ ['Basics','Resource group (new)','rg-sopai-<short name>','Always a new group, nothing shared with other apps'],
+ ['Basics','Region','Their choice','Any Azure region; the model list adapts to it'],
+ ['Basics','Short name','e.g. contoso','Every resource name is built from it plus a unique ending'],
+ ['AI model','Model','gpt-5.4-mini','Dropdown shows only models available in the chosen region, so another model can be picked if needed'],
+ ['AI model','Capacity (thousand tokens per minute)','50','Enough for about 100 users; larger companies can raise it'],
+ ['SharePoint','Policy site address','—','Employee AI and Management AI read this site'],
+ ['SharePoint','Procedure site address','Optional','Procedure AI reads this site; empty turns Procedure AI off'],
+ ['SharePoint','Nightly refresh time (UTC)','20:30 (02:00 IST)','When the nightly re-processing runs']
+];
+document.getElementById('fields').innerHTML=fields.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+const res=[
+ ['Azure OpenAI + model','aoai-contoso-k3x9','Model deployment, capacity'],
+ ['Key Vault','kv-contoso-k3x9','Access rules (holds future secrets; none needed at start)'],
+ ['Storage account','stcontosok3x9','Required by the Function App for its code and internal files'],
+ ['Hosting plan','plan-contoso-k3x9','Flex Consumption: pay per use'],
+ ['Function App','func-contoso-k3x9','Settings, managed identity, CORS, code install'],
+ ['Application Insights','appi-contoso-k3x9','Logs and errors, connected to the Function App'],
+ ['Permissions','Same roles','OpenAI User and Key Vault Secrets User for the Function App; SharePoint permission when allowed']
+];
+document.getElementById('res').innerHTML=res.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+const work=[
+ ['a','Code change: managed identity sign-in','Replace the client secret with the Function App\'s own identity for SharePoint (Microsoft Graph).'],
+ ['a','Code change: lists by name and site URL settings','Read the policy and procedure sites from the form values; find every list by name, with optional overrides.'],
+ ['a','Code change: auto-create AI-Processed','Create the library on first run if it does not exist.'],
+ ['a','Code change: works with any chosen model','Send the reasoning setting only to models that support it, so other models in the dropdown work too.'],
+ ['a','New endpoint: setup check','Reports lists, columns, SharePoint permission and OpenAI status in plain words.'],
+ ['a','Bicep template + custom form','main.bicep (compiled to azuredeploy.json) and createUiDefinition.json with the region-aware model dropdown.'],
+ ['a','Release package + README button','Zip of the function code attached to a GitHub release; the README carries the Deploy to Azure button for that version.'],
+ ['m','Test in a clean subscription','Deploy from the button into an empty subscription, as a non-admin and as an admin, and run the three bots end to end.'],
+ ['m','Customer setup guide','One page: requirements (Owner role), the ten steps, the admin command, troubleshooting.']
+];
+document.getElementById('work-list').innerHTML=work.map((s,i)=>`<div class="st ${s[0]}"><div class="num">${i+1}</div><div><h3>${esc(s[1])}</h3><p>${esc(s[2])}</p></div></div>`).join('');
+
+const files=[
+ ['README.md','What SOPAI is, requirements, and the Deploy to Azure button'],
+ ['infra/main.bicep','The template source: all resources, settings and permissions'],
+ ['infra/azuredeploy.json','Compiled from main.bicep; this is the file the button opens'],
+ ['infra/createUiDefinition.json','The custom form: tabs, region-aware model dropdown, SharePoint fields'],
+ ['src/','The function code: function_app.py, bots, procedure bot, processing, setup check'],
+ ['Releases → sopai-functions-vX.Y.zip','Ready-to-install code package the template downloads'],
+ ['docs/setup-guide.md','Customer guide and the admin permission command'],
+ ['docs/api.md','Front-end/SPFx integration (from the developer prompt)'],
+ ['LICENSE','Terms of use for the free public template']
+];
+document.getElementById('files').innerHTML=files.map(r=>`<tr><td><code>${esc(r[0])}</code></td><td>${esc(r[1])}</td></tr>`).join('');
+
+const dec=['For other companies, free, from the public SOPAI repo','One template for Employee AI, Management AI and Procedure AI','Always a new resource group with new OpenAI and all other pieces; no reuse','JSON stays in a SharePoint library (AI-Processed), same as today','Managed identity instead of app registration and secret','SharePoint permission Sites.ReadWrite.All (customer agreed to grant it)','SPFx team creates the SharePoint lists; SPFx team owns sign-in and front-end security','Function key for the API; capacity default 50; customer chooses region and model'];
+document.getElementById('dec').innerHTML=dec.map(d=>`<li>${esc(d)}</li>`).join('');
+const risk=['Granting the SharePoint permission from the template (Microsoft Graph Bicep extension) through the portal button: if it is not supported there, step 9 becomes the standard path','Installing code on Flex Consumption straight from a GitHub release link during deployment','Model quota: new subscriptions may have zero quota for some models; the form must say so clearly','Region-aware model dropdown in the custom form (reads the models Azure offers in that region)','Exact list and column names agreed with the SPFx team before they build'];
+document.getElementById('risk').innerHTML=risk.map(d=>`<li>${esc(d)}</li>`).join('');
+}
+</script>
+</body>
+</html>

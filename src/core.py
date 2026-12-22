@@ -1,0 +1,149 @@
+"""Shared helpers: settings, tokens, Microsoft Graph, Azure OpenAI and the AI-Processed library."""
+import json
+import os
+import shutil
+import subprocess
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+GRAPH = "https://graph.microsoft.com/v1.0"
+
+
+def env(name):
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError(f"Missing required setting: {name}")
+    return value
+
+
+class HttpError(RuntimeError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def http(method, url, headers=None, body=None, raw=None):
+    """Return the response bytes. Retries on 429/503."""
+    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+    headers = dict(headers or {})
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    for attempt in range(4):
+        req = urllib.request.Request(url, data=data, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 503) and attempt < 3:
+                time.sleep(int(e.headers.get("Retry-After") or 5))
+                continue
+            raise HttpError(e.code, f"{method} {url.split('?')[0]} -> {e.code}: {e.read()[:300]!r}") from None
+
+
+# ---------------------------------------------------------------- tokens
+_tokens = {}
+
+
+def _cached(key, fetch):
+    token, expires = _tokens.get(key, (None, 0))
+    if time.time() < expires - 120:
+        return token
+    token, expires = fetch()
+    _tokens[key] = (token, expires)
+    return token
+
+
+def graph_token():
+    def fetch():
+        form = urllib.parse.urlencode({
+            "client_id": env("GRAPH_CLIENT_ID"), "client_secret": env("GRAPH_SECRET"),
+            "scope": "https://graph.microsoft.com/.default", "grant_type": "client_credentials"}).encode()
+        d = json.loads(http("POST", f"https://login.microsoftonline.com/{env('GRAPH_TENANT')}/oauth2/v2.0/token",
+                            headers={"Content-Type": "application/x-www-form-urlencoded"}, raw=form))
+        return d["access_token"], time.time() + int(d["expires_in"])
+    return _cached("graph", fetch)
+
+
+def openai_token():
+    """Managed identity in Azure; the signed-in Azure CLI user when running locally."""
+    resource = "https://cognitiveservices.azure.com"
+
+    def fetch():
+        if os.environ.get("IDENTITY_ENDPOINT"):
+            url = f"{os.environ['IDENTITY_ENDPOINT']}?resource={resource}&api-version=2019-08-01"
+            d = json.loads(http("GET", url, headers={"X-IDENTITY-HEADER": os.environ["IDENTITY_HEADER"]}))
+            return d["access_token"], int(d["expires_on"])
+        out = subprocess.run([shutil.which("az"), "account", "get-access-token", "--resource", resource, "-o", "json"],
+                             capture_output=True, text=True, check=True).stdout
+        d = json.loads(out)
+        return d["accessToken"], int(d.get("expires_on") or time.time() + 1800)
+    return _cached("openai", fetch)
+
+
+# ---------------------------------------------------------------- Graph
+def graph(method, path, body=None, raw=None, content_type=None):
+    headers = {"Authorization": f"Bearer {graph_token()}"}
+    if content_type:
+        headers["Content-Type"] = content_type
+    out = http(method, path if path.startswith("http") else GRAPH + path, headers=headers, body=body, raw=raw)
+    try:
+        return json.loads(out) if out else {}
+    except ValueError:
+        return out  # file content
+
+
+def graph_all(path):
+    """Follow @odata.nextLink paging."""
+    items, url = [], path
+    while url:
+        page = graph("GET", url)
+        items += page.get("value", [])
+        url = page.get("@odata.nextLink")
+    return items
+
+
+_ids = {}
+
+
+def site_id():
+    if "site" not in _ids:
+        _ids["site"] = graph("GET", f"/sites/{env('SP_HOST')}:{env('SP_SITE_PATH')}")["id"]
+    return _ids["site"]
+
+
+def list_path(list_name):
+    return f"/sites/{site_id()}/lists/{urllib.parse.quote(list_name)}"
+
+
+def drive_id(list_name):
+    if list_name not in _ids:
+        _ids[list_name] = graph("GET", list_path(list_name) + "/drive")["id"]
+    return _ids[list_name]
+
+
+# ---------------------------------------------------------------- AI-Processed library (JSON store)
+def read_json(name):
+    try:
+        data = graph("GET", f"/drives/{drive_id(env('AI_LIBRARY'))}/root:/{urllib.parse.quote(name)}:/content")
+    except HttpError as e:
+        if e.code == 404:
+            return None
+        raise
+    return data if isinstance(data, dict) else json.loads(data)
+
+
+def write_json(name, obj):
+    graph("PUT", f"/drives/{drive_id(env('AI_LIBRARY'))}/root:/{urllib.parse.quote(name)}:/content",
+          raw=json.dumps(obj, ensure_ascii=False, indent=1).encode(), content_type="application/json")
+
+
+# ---------------------------------------------------------------- Azure OpenAI
+def chat_json(system, user):
+    """Call the chat model and return its JSON reply as a dict."""
+    body = {"model": env("AOAI_DEPLOYMENT"), "reasoning_effort": "low", "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    out = http("POST", env("AOAI_ENDPOINT").rstrip("/") + "/openai/v1/chat/completions",
+               headers={"Authorization": f"Bearer {openai_token()}"}, body=body)
+    return json.loads(json.loads(out)["choices"][0]["message"]["content"])
