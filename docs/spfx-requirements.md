@@ -128,10 +128,10 @@ One row per step, safety check or tool of a procedure revision.
 
 | # | Item | Details |
 |---|---|---|
-| 1 | **"Deploy to Azure" button / link** on the admin or setup page | Opens the SOPAI template in the customer's Azure portal. The link is in the repo README (added when the template is released). |
-| 2 | **Show the site addresses to copy** | Next to the button, show the Policy site URL and Procedure site URL with copy buttons – these are the only SharePoint values the Azure form asks for. |
-| 3 | **AI settings page (admin only)** | Fields: API base URL (`https://<function-app>.azurewebsites.net/api`) and function key, from the deployment's final page. Store them securely; never in the .sppkg or source code. |
-| 4 | **Setup check button** | Calls the setup check link from the deployment and shows what is ready/missing in plain words (endpoint added with the template release). |
+| 1 | **"Install AI" popup** (recommended) | Installs the same template through the Azure Resource Manager API with the signed-in admin's rights: fills in the site address, lets the admin pick subscription, region and a model with free quota, validates, deploys, shows progress and saves the results. Every call is described in `docs/SPFX-DEPLOY-HANDOVER.md` (shipped with the template release). Needs one-time SPFx API permissions: *Windows Azure Service Management API / user_impersonation* and *Microsoft Graph / Application.Read.All*, approved by a Global Admin in SharePoint admin center → Advanced → API access. |
+| 2 | **"Deploy to Azure" button** (alternative) | Opens the template in the Azure portal. Show the Policy and Procedure site URLs with copy buttons next to it, because the portal cannot pre-fill them. Tell the admin to answer **Yes** to "Do you trust the authors' code?". |
+| 3 | **AI settings (admin only)** | API base URL, Function App resource ID and template version (from the deployment outputs) and the function key. Store the key where only admins can read it; never in the .sppkg, source code or a list all users can read. A "Sync" button re-reads them from the resource ID. |
+| 4 | **Setup check** | `GET <apiBaseUrl>/setup/check` with the key returns `{ ready, checks: [{ name, ok, detail }] }`. Poll every 60 s for up to 15 min after install (permissions take 5–10 min) and show each check in plain words. |
 | 5 | **Audience filtering** | The AI does not know who may see which document. Send the allowed IDs in `allowedDocumentIds` on `/employee/ask`. |
 | 6 | **Call `/process`** | After Publish / new version / Inactive (Part 2, rule 4). |
 | 7 | **Three chat/assist UIs** | Employee AI chat, Management AI duplicate dialog on "new policy request", Procedure AI technician panel. Request/response formats: [api.md](api.md). |
@@ -140,5 +140,6 @@ One row per step, safety check or tool of a procedure revision.
 ## Part 4 – What we provide to the SPFx team
 
 - This document and [api.md](api.md) (all request/response formats, errors, timeouts).
-- The Deploy to Azure link and the setup check endpoint (with the template release).
+- With the template release: `docs/SPFX-DEPLOY-HANDOVER.md` (installer API calls, stages, what to save, errors),
+  the Deploy to Azure link, and the setup check endpoint.
 - A test environment URL and test key on request (sent privately, never in this repo).
