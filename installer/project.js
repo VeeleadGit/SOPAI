@@ -94,7 +94,9 @@ export async function getParameters({ siteUrl }) {
 // Procedure site: read (the app only reads the Procedures library and Procedure Steps list).
 export function siteAccess(params) {
   const sites = [{ url: params.policySiteUrl, role: "manage" }];
-  if (params.procedureSiteUrl) sites.push({ url: params.procedureSiteUrl, role: "read" });
+  const same = (a, b) => a.replace(/\/+$/, "").toLowerCase() === b.replace(/\/+$/, "").toLowerCase();
+  if (params.procedureSiteUrl && !same(params.procedureSiteUrl, params.policySiteUrl))
+    sites.push({ url: params.procedureSiteUrl, role: "read" });
   return sites;
 }
 

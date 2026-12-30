@@ -1,6 +1,6 @@
 # SOPAI: Azure setup from SPFx, handover
 
-**For:** the SPFx team. **From:** the backend team. **Template and installer version:** `v1.0.0`.
+**For:** the SPFx team. **From:** the backend team. **Template and installer version:** `v1.0.1`.
 
 SOPAI is the AI backend behind three assistants: **Employee AI** (answers questions from published policies),
 **Management AI** (checks a new policy request for duplicates) and **Procedure AI** (gives technicians approved steps
@@ -40,7 +40,7 @@ the site.
 |---|---|
 | `INSTALLER_URL` | `https://veeleadgit.github.io/SOPAI/installer/` |
 | `INSTALLER_ORIGIN` | `https://veeleadgit.github.io` |
-| Template version | `v1.0.0` |
+| Template version | `v1.0.1` |
 | Settings list / row | `SOPAI Settings` on the policy site, row `Title = "aiBackend"`, JSON in `SettingValue` |
 
 No `webApiPermissionRequests` are needed for the install. Remove any added earlier for "Windows Azure Service
@@ -99,7 +99,7 @@ private openSetup(): void {
   "subscriptionId": "…",
   "resourceGroup": "rg-sopai-<short name>",
   "deploymentName": "sopai-20270105101500",
-  "templateVersion": "v1.0.0",
+  "templateVersion": "v1.0.1",
   "apiBaseUrl": "https://func-<short name>-<suffix>.azurewebsites.net/api",
   "functionKey": "…",
   "functionAppName": "func-<short name>-<suffix>",
@@ -114,7 +114,7 @@ private openSetup(): void {
 |---|---|
 | no row | "Not set up" + Azure setup button |
 | `deploying`, `granted` | "Setup not finished" + "Open setup again" (the page resumes) |
-| `done` | "Connected (v1.0.0)" |
+| `done` | "Connected (v1.0.1)" |
 
 **Calling the AI** once `stage` is `done`: `POST {apiBaseUrl}/<route>` with header `x-functions-key: {functionKey}`
 and a JSON body. Full request/response formats: [api.md](api.md).

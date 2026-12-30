@@ -310,6 +310,8 @@ async function verifyDeployment(d, outputs, sub, rg) {
 }
 
 // ---------- SharePoint access: Sites.Selected + one site permission ----------
+const rank = (r) => ["read", "write", "manage", "fullcontrol"].indexOf(r);
+
 async function grantSiteAccess(outputs, sites) {
   const mi = await retry(() => graph("GET", `/servicePrincipals/${outputs.grantTo}?$select=id,appId,displayName,servicePrincipalType`), 6, 20000);
   if (mi.servicePrincipalType !== "ManagedIdentity" || mi.displayName !== outputs.functionAppName)
@@ -338,7 +340,8 @@ async function grantSiteAccess(outputs, sites) {
         const created = await graph("POST", `/sites/${sid}/permissions`, body("write"));
         await graph("PATCH", `/sites/${sid}/permissions/${created.id}`, { roles: [role] });
       }
-    } else if (!(mine.roles || []).includes(role))
+    } else if (Math.max(...(mine.roles || []).map(rank)) < rank(role))
+      // Only raise, never lower: the same site can be listed twice (policy and procedure site).
       await graph("PATCH", `/sites/${sid}/permissions/${mine.id}`, { roles: [role] });
   }
   return { mi, g, roleId };

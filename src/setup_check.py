@@ -88,6 +88,7 @@ def setup_check():
 
     # Procedure site (optional)
     if procedure_bot.enabled():
+        first_procedure_check = len(checks)
         try:
             lists = f"/sites/{procedure_bot.procedure_site()}/lists"
             checks.append({"name": "SharePoint access (procedure site)", "ok": True, "detail": "Can open the procedure site."})
@@ -97,6 +98,9 @@ def setup_check():
                                           {"PI_Lifecycle": ["Active"]} if "PI_Lifecycle" in required else None))
         except Exception as e:  # noqa: BLE001
             checks.append({"name": "SharePoint access (procedure site)", "ok": False, "detail": _explain(e)})
+        # Procedure AI is optional: its problems are reported but do not block the policy bots or the install.
+        for c in checks[first_procedure_check:]:
+            c["optional"] = True
     else:
         checks.append({"name": "Procedure AI", "ok": True, "detail": "Not set up (no procedure site given). Skipped."})
 
@@ -112,4 +116,4 @@ def setup_check():
             detail = "The Function App cannot use the AI model yet (role still propagating). Wait 5 minutes and retry."
         checks.append({"name": f"AI model ({setting('AOAI_DEPLOYMENT')})", "ok": False, "detail": detail})
 
-    return {"ready": all(c["ok"] for c in checks), "checks": checks}
+    return {"ready": all(c["ok"] or c.get("optional") for c in checks), "checks": checks}
