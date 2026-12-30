@@ -1,6 +1,6 @@
 # SOPAI: Azure setup from SPFx, handover
 
-**For:** the SPFx team. **From:** the backend team. **Template version:** `v1.1.0`.
+**For:** the SPFx team. **From:** the backend team. **Template version:** `v1.1.1`.
 
 SOPAI is the AI backend behind three assistants: **Employee AI** (answers questions from published policies),
 **Management AI** (checks a new policy request for duplicates) and **Procedure AI** (gives technicians approved steps
@@ -26,9 +26,9 @@ How the setup works:
 ```ts
 const AZURE_SETUP_URL =
   "https://portal.azure.com/#create/Microsoft.Template/uri/" +
-  "https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.0%2Finfra%2Fazuredeploy.json" +
+  "https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.1%2Finfra%2Fazuredeploy.json" +
   "/createUIDefinitionUri/" +
-  "https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.0%2Finfra%2FcreateUiDefinition.json";
+  "https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.1%2Finfra%2FcreateUiDefinition.json";
 
 private openAzureSetup(): void {
   window.open(AZURE_SETUP_URL, "_blank", "noopener");
@@ -83,7 +83,7 @@ Checked on the test site `/sites/PolicyAndProcedure`: every list and column abov
 | `functionKey` | The function key (secret) |
 | `functionAppName` | `func-<short name>-<suffix>` |
 | `functionAppResourceId` | `/subscriptions/…/resourceGroups/…/providers/Microsoft.Web/sites/…` |
-| `templateVersion` | `v1.1.0` |
+| `templateVersion` | `v1.1.1` |
 | **`azureSetup`** (written **last**) | JSON, below |
 
 ```json
@@ -91,7 +91,7 @@ Checked on the test site `/sites/PolicyAndProcedure`: every list and column abov
   "stage": "done",
   "apiBaseUrl": "https://func-<short name>-<suffix>.azurewebsites.net/api",
   "functionAppName": "func-<short name>-<suffix>",
-  "templateVersion": "v1.1.0",
+  "templateVersion": "v1.1.1",
   "procedureAiEnabled": false,
   "installedOn": "2026-12-30T15:49:00+00:00",
   "updatedOn": "2026-12-30T15:49:00+00:00"

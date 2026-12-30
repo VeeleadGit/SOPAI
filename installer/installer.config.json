@@ -1,8 +1,8 @@
 {
   "product": "SOPAI",
   "clientId": "6a7a0baf-5f18-48dc-bb43-dce9b83d36fa",
-  "templateUrl": "https://raw.githubusercontent.com/VeeleadGit/SOPAI/v1.1.0/infra/azuredeploy.json",
-  "templateVersion": "v1.1.0",
+  "templateUrl": "https://raw.githubusercontent.com/VeeleadGit/SOPAI/v1.1.1/infra/azuredeploy.json",
+  "templateVersion": "v1.1.1",
   "deploymentPrefix": "sopai-",
   "graphScopes": [
     "https://graph.microsoft.com/User.Read",

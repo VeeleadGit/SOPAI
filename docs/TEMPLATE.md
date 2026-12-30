@@ -47,6 +47,7 @@ All in the new resource group, names ending in a short unique suffix:
 | Resource | Purpose |
 |---|---|
 | Function App (Flex Consumption, Python 3.12) with a managed identity | The AI API, the nightly refresh and the 5-minute setup save |
+| Managed identity `id-<short name>-<suffix>` | Only installs the code package into storage |
 | Azure OpenAI + one model deployment | The AI model, used only by this app (keys turned off) |
 | Storage account (no shared keys) | Function App runtime and code package |
 | Key Vault | Reserved for future secrets (none stored today) |
@@ -81,7 +82,7 @@ client secret is created in your tenant.
 1. Change the code in `src/` or the template in `infra/main.bicep`.
 2. Set the version and rebuild:
    ```
-   node scripts/template.js v1.1.0
+   node scripts/template.js v1.1.1
    ```
    This pins `infra/release.json` to the tag, rebuilds `infra/azuredeploy.json` and prints the Deploy link.
 3. Check both paths (with and without a procedure site):
@@ -91,7 +92,7 @@ client secret is created in your tenant.
    then `what-if` the same way. Then one real install into a test resource group on a test site.
 4. Commit, then tag and push:
    ```
-   git tag v1.1.0 && git push origin main v1.1.0
+   git tag v1.1.1 && git push origin main v1.1.1
    ```
 5. Wait for the **release** workflow: it checks the pins and the client ID, builds `app.zip`, attaches it to the
    GitHub release. Only then send links.

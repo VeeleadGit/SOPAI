@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "16566084401956439341"
+      "templateHash": "14795439977143389239"
     }
   },
   "parameters": {
@@ -86,15 +86,15 @@
   "variables": {
     "$fxv#0": {
       "repo": "VeeleadGit/SOPAI",
-      "tag": "v1.1.0"
+      "tag": "v1.1.1"
     },
     "$fxv#1": {
       "repo": "VeeleadGit/SOPAI",
-      "tag": "v1.1.0"
+      "tag": "v1.1.1"
     },
     "$fxv#2": {
       "repo": "VeeleadGit/SOPAI",
-      "tag": "v1.1.0"
+      "tag": "v1.1.1"
     },
     "release": "[variables('$fxv#0')]",
     "policyParts": "[split(trim(parameters('policySiteUrl')), '/')]",
@@ -112,7 +112,8 @@
       "plan": "[format('plan-{0}-{1}', parameters('appName'), variables('suffix'))]",
       "func": "[format('func-{0}-{1}', parameters('appName'), variables('suffix'))]",
       "appi": "[format('appi-{0}-{1}', parameters('appName'), variables('suffix'))]",
-      "law": "[format('log-{0}-{1}', parameters('appName'), variables('suffix'))]"
+      "law": "[format('log-{0}-{1}', parameters('appName'), variables('suffix'))]",
+      "deployId": "[format('id-{0}-{1}', parameters('appName'), variables('suffix'))]"
     },
     "deployContainer": "app-package",
     "roles": {
@@ -240,6 +241,27 @@
         "aoai"
       ]
     },
+    "deployId": {
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[variables('names').deployId]",
+      "location": "[parameters('location')]"
+    },
+    "rDeployBlob": {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]",
+      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('names').deployId), variables('roles').blobOwner)]",
+      "properties": {
+        "principalId": "[reference('deployId').principalId]",
+        "principalType": "ServicePrincipal",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roles').blobOwner)]"
+      },
+      "dependsOn": [
+        "deployId",
+        "storage"
+      ]
+    },
     "plan": {
       "type": "Microsoft.Web/serverfarms",
       "apiVersion": "2024-04-01",
@@ -261,7 +283,10 @@
       "location": "[parameters('location')]",
       "kind": "functionapp,linux",
       "identity": {
-        "type": "SystemAssigned"
+        "type": "SystemAssigned, UserAssigned",
+        "userAssignedIdentities": {
+          "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('names').deployId))]": {}
+        }
       },
       "properties": {
         "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', variables('names').plan)]",
@@ -272,7 +297,8 @@
               "type": "blobContainer",
               "value": "[format('{0}{1}', reference('storage').primaryEndpoints.blob, variables('deployContainer'))]",
               "authentication": {
-                "type": "SystemAssignedIdentity"
+                "type": "UserAssignedIdentity",
+                "userAssignedIdentityResourceId": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('names').deployId)]"
               }
             }
           },
@@ -362,8 +388,10 @@
       "dependsOn": [
         "aoai",
         "appi",
+        "deployId",
         "model",
         "plan",
+        "rDeployBlob",
         "storage"
       ]
     },
@@ -527,6 +555,7 @@
         "func",
         "graphGrant",
         "rBlob",
+        "rDeployBlob",
         "rKeys",
         "rQueue",
         "rTable"

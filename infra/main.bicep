@@ -55,6 +55,7 @@ var names = {
   func: 'func-${appName}-${suffix}'
   appi: 'appi-${appName}-${suffix}'
   law: 'log-${appName}-${suffix}'
+  deployId: 'id-${appName}-${suffix}'
 }
 var deployContainer = 'app-package'
 
@@ -133,6 +134,19 @@ resource model 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = {
   properties: { model: { format: 'OpenAI', name: modelName, version: modelVersion } }
 }
 
+// ---------------------------------------------------------------- identity used to install the code package
+// Created with its storage role BEFORE the Function App, so the role has spread when the code is installed
+// (a role created at the same time as the install fails with 403 on some deployments).
+resource deployId 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: names.deployId
+  location: location
+}
+resource rDeployBlob 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: storage
+  name: guid(storage.id, deployId.id, roles.blobOwner)
+  properties: { principalId: deployId.properties.principalId, principalType: 'ServicePrincipal', roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.blobOwner) }
+}
+
 // ---------------------------------------------------------------- Function App (Flex Consumption)
 resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
   name: names.plan
@@ -146,7 +160,8 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
   name: names.func
   location: location
   kind: 'functionapp,linux'
-  identity: { type: 'SystemAssigned' }
+  identity: { type: 'SystemAssigned, UserAssigned', userAssignedIdentities: { '${deployId.id}': {} } }
+  dependsOn: [ rDeployBlob ]
   properties: {
     serverFarmId: plan.id
     httpsOnly: true
@@ -155,7 +170,7 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
         storage: {
           type: 'blobContainer'
           value: '${storage.properties.primaryEndpoints.blob}${deployContainer}'
-          authentication: { type: 'SystemAssignedIdentity' }
+          authentication: { type: 'UserAssignedIdentity', userAssignedIdentityResourceId: deployId.id }
         }
       }
       scaleAndConcurrency: { maximumInstanceCount: 40, instanceMemoryMB: 2048 }
@@ -254,7 +269,7 @@ resource code 'Microsoft.Web/sites/extensions@2024-04-01' = {
   parent: func
   name: 'onedeploy'
   properties: { packageUri: packageUri, remoteBuild: false }
-  dependsOn: [ rBlob, rQueue, rTable, rKeys, graphGrant, container ]
+  dependsOn: [ rBlob, rQueue, rTable, rDeployBlob, rKeys, graphGrant, container ]
 }
 
 // ---------------------------------------------------------------- outputs (portal final page + SPFx installer)
