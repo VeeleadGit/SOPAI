@@ -108,7 +108,7 @@ not remove them by itself.
 
 ## Part 2 – Publish a new version (maintainers)
 
-One-time: GitHub repo → Settings → Pages → Source: **GitHub Actions**. The installer page signs in with the publisher's existing
+One-time, by a repo admin: GitHub repo → Settings → Pages → Source: **Deploy from a branch** → `gh-pages` / `(root)`. The installer page signs in with the publisher's existing
 multi-tenant installer app; its redirect URI list must include `https://veeleadgit.github.io/SOPAI/installer/redirect.html`.
 
 1. Change the code in `src/`, the template in `infra/main.bicep` or the page in `installer/`.
