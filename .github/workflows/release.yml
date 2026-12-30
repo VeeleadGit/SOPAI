@@ -1,0 +1,81 @@
+name: release
+
+# On a v* tag: check the template and installer page point at this tag, build the code zip, attach it to a GitHub
+# release, then publish the page to GitHub Pages at /<repo>/installer/ (Settings > Pages > Source: GitHub Actions).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check release.json matches the tag
+        run: |
+          want="$(jq -r .tag infra/release.json)"
+          if [ "$want" != "$GITHUB_REF_NAME" ]; then
+            echo "infra/release.json has tag '$want' but this tag is '$GITHUB_REF_NAME'. Run scripts/template.js first." >&2
+            exit 1
+          fi
+          page="$(jq -r .templateVersion installer/installer.config.json)"
+          url="$(jq -r .templateUrl installer/installer.config.json)"
+          if [ "$page" != "$GITHUB_REF_NAME" ] || [[ "$url" != *"/$GITHUB_REF_NAME/infra/azuredeploy.json" ]]; then
+            echo "installer/installer.config.json is not pinned to $GITHUB_REF_NAME. Run scripts/template.js first." >&2
+            exit 1
+          fi
+          if ! jq -e '.clientId | test("^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$")' installer/installer.config.json >/dev/null; then
+            echo "installer/installer.config.json has no installer app clientId." >&2
+            exit 1
+          fi
+
+      - name: Check azuredeploy.json is rebuilt from main.bicep
+        run: |
+          curl -fsSL -o bicep https://github.com/Azure/bicep/releases/download/v0.49.2/bicep-linux-x64
+          chmod +x bicep
+          ./bicep build infra/main.bicep --outfile /tmp/azuredeploy.json
+          if ! diff -q <(jq -S 'del(.metadata._generator)' /tmp/azuredeploy.json) <(jq -S 'del(.metadata._generator)' infra/azuredeploy.json); then
+            echo "infra/azuredeploy.json is out of date. Run: node scripts/template.js" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build app.zip
+        run: |
+          pip install --target src/.python_packages/lib/site-packages \
+            --platform manylinux2014_x86_64 --only-binary=:all: --python-version 3.12 \
+            -r src/requirements.txt
+          cd src
+          zip -r ../app.zip . -x "local.settings.json" "__pycache__/*" "*/__pycache__/*" ".venv/*"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" app.zip --title "$GITHUB_REF_NAME" --generate-notes
+
+  pages:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Site = installer/ under the repo address (matches the installer app's redirect URI)
+        run: mkdir _site && cp -r installer _site/installer
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

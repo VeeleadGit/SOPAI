@@ -18,6 +18,11 @@ def env(name):
     return value
 
 
+def setting(name, default=""):
+    """Optional setting with a default (list names can be overridden per customer)."""
+    return os.environ.get(name) or default
+
+
 class HttpError(RuntimeError):
     def __init__(self, code, message):
         super().__init__(message)
@@ -55,8 +60,23 @@ def _cached(key, fetch):
     return token
 
 
+def _identity_token(resource):
+    """Managed identity in Azure; the signed-in Azure CLI user when running locally."""
+    if os.environ.get("IDENTITY_ENDPOINT"):
+        url = f"{os.environ['IDENTITY_ENDPOINT']}?resource={resource}&api-version=2019-08-01"
+        d = json.loads(http("GET", url, headers={"X-IDENTITY-HEADER": os.environ["IDENTITY_HEADER"]}))
+        return d["access_token"], int(d["expires_on"])
+    out = subprocess.run([shutil.which("az"), "account", "get-access-token", "--resource", resource, "-o", "json"],
+                         capture_output=True, text=True, check=True).stdout
+    d = json.loads(out)
+    return d["accessToken"], int(d.get("expires_on") or time.time() + 1800)
+
+
 def graph_token():
+    """Client secret when GRAPH_SECRET is set (existing installs); otherwise the managed identity (template)."""
     def fetch():
+        if not os.environ.get("GRAPH_SECRET"):
+            return _identity_token("https://graph.microsoft.com")
         form = urllib.parse.urlencode({
             "client_id": env("GRAPH_CLIENT_ID"), "client_secret": env("GRAPH_SECRET"),
             "scope": "https://graph.microsoft.com/.default", "grant_type": "client_credentials"}).encode()
@@ -67,19 +87,7 @@ def graph_token():
 
 
 def openai_token():
-    """Managed identity in Azure; the signed-in Azure CLI user when running locally."""
-    resource = "https://cognitiveservices.azure.com"
-
-    def fetch():
-        if os.environ.get("IDENTITY_ENDPOINT"):
-            url = f"{os.environ['IDENTITY_ENDPOINT']}?resource={resource}&api-version=2019-08-01"
-            d = json.loads(http("GET", url, headers={"X-IDENTITY-HEADER": os.environ["IDENTITY_HEADER"]}))
-            return d["access_token"], int(d["expires_on"])
-        out = subprocess.run([shutil.which("az"), "account", "get-access-token", "--resource", resource, "-o", "json"],
-                             capture_output=True, text=True, check=True).stdout
-        d = json.loads(out)
-        return d["accessToken"], int(d.get("expires_on") or time.time() + 1800)
-    return _cached("openai", fetch)
+    return _cached("openai", lambda: _identity_token("https://cognitiveservices.azure.com"))
 
 
 # ---------------------------------------------------------------- Graph
@@ -123,10 +131,26 @@ def drive_id(list_name):
     return _ids[list_name]
 
 
+def ai_library():
+    return setting("AI_LIBRARY", "AI-Processed")
+
+
+def ai_drive():
+    """Drive of the AI-Processed library; creates the library on first use (needs the manage role on the site)."""
+    name = ai_library()
+    try:
+        return drive_id(name)
+    except HttpError as e:
+        if e.code != 404:
+            raise
+    graph("POST", f"/sites/{site_id()}/lists", body={"displayName": name, "list": {"template": "documentLibrary"}})
+    return drive_id(name)
+
+
 # ---------------------------------------------------------------- AI-Processed library (JSON store)
 def read_json(name):
     try:
-        data = graph("GET", f"/drives/{drive_id(env('AI_LIBRARY'))}/root:/{urllib.parse.quote(name)}:/content")
+        data = graph("GET", f"/drives/{ai_drive()}/root:/{urllib.parse.quote(name)}:/content")
     except HttpError as e:
         if e.code == 404:
             return None
@@ -135,15 +159,31 @@ def read_json(name):
 
 
 def write_json(name, obj):
-    graph("PUT", f"/drives/{drive_id(env('AI_LIBRARY'))}/root:/{urllib.parse.quote(name)}:/content",
+    graph("PUT", f"/drives/{ai_drive()}/root:/{urllib.parse.quote(name)}:/content",
           raw=json.dumps(obj, ensure_ascii=False, indent=1).encode(), content_type="application/json")
 
 
 # ---------------------------------------------------------------- Azure OpenAI
+_dropped = set()  # parameters this deployment rejected (model-agnostic: works with reasoning and classic models)
+
+
 def chat_json(system, user):
     """Call the chat model and return its JSON reply as a dict."""
-    body = {"model": env("AOAI_DEPLOYMENT"), "reasoning_effort": "low", "response_format": {"type": "json_object"},
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-    out = http("POST", env("AOAI_ENDPOINT").rstrip("/") + "/openai/v1/chat/completions",
-               headers={"Authorization": f"Bearer {openai_token()}"}, body=body)
-    return json.loads(json.loads(out)["choices"][0]["message"]["content"])
+    optional = {"reasoning_effort": "low", "response_format": {"type": "json_object"}}
+    for _ in range(len(optional) + 1):
+        body = {"model": env("AOAI_DEPLOYMENT"), "max_completion_tokens": 16000,
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                **{k: v for k, v in optional.items() if k not in _dropped}}
+        try:
+            out = http("POST", env("AOAI_ENDPOINT").rstrip("/") + "/openai/v1/chat/completions",
+                       headers={"Authorization": f"Bearer {openai_token()}"}, body=body)
+        except HttpError as e:
+            rejected = next((k for k in optional if k not in _dropped and k in str(e)), None)
+            if e.code == 400 and rejected:
+                _dropped.add(rejected)
+                continue
+            raise
+        content = json.loads(out)["choices"][0]["message"]["content"] or "{}"
+        start, end = content.find("{"), content.rfind("}")
+        return json.loads(content[start:end + 1] if start >= 0 else "{}")
+    raise RuntimeError("model rejected every request")

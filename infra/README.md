@@ -1,9 +1,15 @@
-# infra (planned)
+# infra
 
-The one-click template will live here:
+| File | What it is |
+|---|---|
+| `main.bicep` | All Azure resources, settings, role assignments and the code install |
+| `release.json` | `{ repo, tag }`: which GitHub release the code package (`app.zip`) comes from |
+| `azuredeploy.json` | Compiled from `main.bicep`; the file the Deploy button and the installer page open. Never edit by hand |
+| `createUiDefinition.json` | The portal form (region-aware model list, SharePoint sites, nightly time) |
+| `site-access.ps1` | Portal installs only: gives the app access to one SharePoint site (the installer page does this itself) |
 
-- `main.bicep` – all Azure resources, settings and permissions
-- `azuredeploy.json` – compiled from `main.bicep`; the file the Deploy to Azure button opens
-- `createUiDefinition.json` – the deploy form (region-aware model list, SharePoint site fields)
+The template creates Azure resources only. SharePoint access (`Sites.Selected` + one site permission) is granted by
+the installer page (`../installer/`), never inside the template.
 
-See [../docs/template-plan.html](../docs/template-plan.html) for what it will create and the steps a customer follows.
+Rebuild after any change: `node scripts/template.js <tag>`. Publishing steps and the customer guide:
+[../docs/TEMPLATE.md](../docs/TEMPLATE.md).

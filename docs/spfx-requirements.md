@@ -8,7 +8,7 @@ SOPAI is the AI backend (Azure Functions + Azure OpenAI) behind three assistants
 | Management AI | Policy site: same libraries, all versions | `POST /api/management/check` |
 | Procedure AI | Procedure site: Procedures, Procedure Steps | `POST /api/procedure/ask` |
 
-The one-click Azure template installs the backend. **The AI only works if the SharePoint lists below exist with
+The installer page (opened by the SPFx "Azure setup" button) installs the backend. **The AI only works if the SharePoint lists below exist with
 these exact internal names, column names and choice values.** The SPFx package owns creating them.
 
 Columns marked **AI** are read by the AI. If one is missing or renamed, that assistant fails or skips documents.
@@ -59,13 +59,18 @@ Other columns are used only by the SPFx app; keep them as you like.
 | `VL_Description` | Multi-line text | |
 | `VL_Active` | Yes/No | |
 
+#### List: `SOPAI Settings` – admins only
+Where the installer page saves the API address and key. Columns: `Title` (row key `aiBackend`) and `SettingValue`
+(Multiple lines of text, **plain text**). Break permission inheritance: site owners only, because the row holds the
+function key. Details: [SPFX-DEPLOY-HANDOVER.md](SPFX-DEPLOY-HANDOVER.md).
+
 #### Library: `AI-Processed` – do **not** create it
 The AI creates and fills it (one JSON per document + `catalog.json`). Recommended: SPFx/admin removes normal users'
 access to it; the SPFx app must never write to it.
 
 ### Procedure site (Procedure AI) – optional
 
-Leave the Procedure site address empty in the Azure form if a customer does not use Procedure AI.
+Leave the procedure site address empty on the installer page if a customer does not use Procedure AI.
 
 #### Library: `Procedures` (document library)
 
@@ -128,10 +133,10 @@ One row per step, safety check or tool of a procedure revision.
 
 | # | Item | Details |
 |---|---|---|
-| 1 | **"Install AI" popup** (recommended) | Installs the same template through the Azure Resource Manager API with the signed-in admin's rights: fills in the site address, lets the admin pick subscription, region and a model with free quota, validates, deploys, shows progress and saves the results. Every call is described in `docs/SPFX-DEPLOY-HANDOVER.md` (shipped with the template release). Needs one-time SPFx API permissions: *Windows Azure Service Management API / user_impersonation* and *Microsoft Graph / Application.Read.All*, approved by a Global Admin in SharePoint admin center → Advanced → API access. |
-| 2 | **"Deploy to Azure" button** (alternative) | Opens the template in the Azure portal. Show the Policy and Procedure site URLs with copy buttons next to it, because the portal cannot pre-fill them. Tell the admin to answer **Yes** to "Do you trust the authors' code?". |
-| 3 | **AI settings (admin only)** | API base URL, Function App resource ID and template version (from the deployment outputs) and the function key. Store the key where only admins can read it; never in the .sppkg, source code or a list all users can read. A "Sync" button re-reads them from the resource ID. |
-| 4 | **Setup check** | `GET <apiBaseUrl>/setup/check` with the key returns `{ ready, checks: [{ name, ok, detail }] }`. Poll every 60 s for up to 15 min after install (permissions take 5–10 min) and show each check in plain words. |
+| 1 | **"Azure setup" button** | Opens our installer page in a popup; the page installs everything and saves the results in `SOPAI Settings`. Code, URL and settings row: [SPFX-DEPLOY-HANDOVER.md](SPFX-DEPLOY-HANDOVER.md). No `webApiPermissionRequests` needed. |
+| 2 | **Read the settings** | Read the `aiBackend` row of `SOPAI Settings` and call the API with `apiBaseUrl` + header `x-functions-key`. Show "Not set up / Setup not finished / Connected" from `stage`, and a "Check again" button. |
+| 3 | **Key protection** | `SOPAI Settings` readable by site owners only; never put the key in the .sppkg or source code. |
+| 4 | **Setup check** | Done by the installer page. Optional in SPFx: `GET <apiBaseUrl>/setup/check` with the key shows `{ ready, checks: [{ name, ok, detail }] }` for support. |
 | 5 | **Audience filtering** | The AI does not know who may see which document. Send the allowed IDs in `allowedDocumentIds` on `/employee/ask`. |
 | 6 | **Call `/process`** | After Publish / new version / Inactive (Part 2, rule 4). |
 | 7 | **Three chat/assist UIs** | Employee AI chat, Management AI duplicate dialog on "new policy request", Procedure AI technician panel. Request/response formats: [api.md](api.md). |
@@ -140,6 +145,6 @@ One row per step, safety check or tool of a procedure revision.
 ## Part 4 – What we provide to the SPFx team
 
 - This document and [api.md](api.md) (all request/response formats, errors, timeouts).
-- With the template release: `docs/SPFX-DEPLOY-HANDOVER.md` (installer API calls, stages, what to save, errors),
-  the Deploy to Azure link, and the setup check endpoint.
+- With the template release: `docs/SPFX-DEPLOY-HANDOVER.md` (the Azure setup button: URL, code, settings row,
+  messages) and the installer page `https://veeleadgit.github.io/SOPAI/installer/`.
 - A test environment URL and test key on request (sent privately, never in this repo).

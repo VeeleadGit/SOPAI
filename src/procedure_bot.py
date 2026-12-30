@@ -12,7 +12,7 @@ import time
 import urllib.parse
 
 from bots import BadRequest, _only_fields, _text
-from core import chat_json, env, graph, graph_all
+from core import chat_json, env, graph, graph_all, setting
 
 NOT_FOUND = ("I could not find an approved procedure for this. "
              "Please contact your supervisor or the procedure owner.")
@@ -36,13 +36,28 @@ def _rev(value):
     return (value or "").replace("Rev", "").strip()
 
 
+def enabled():
+    return bool(setting("PI_SITE_PATH"))
+
+
+def procedures_list():
+    return setting("PI_PROCEDURES_LIST", "Procedures")
+
+
+def steps_list():
+    return setting("PI_STEPS_LIST", "Procedure Steps")
+
+
+def procedure_site():
+    return graph("GET", f"/sites/{setting('PI_HOST') or env('SP_HOST')}:{env('PI_SITE_PATH')}")["id"]
+
+
 def _load():
     """Active procedures (latest revision) with their approved rows, cached."""
     if _CACHE["data"] and time.time() - _CACHE["at"] < CACHE_SECONDS:
         return _CACHE["data"]
-    site = graph("GET", f"/sites/{env('SP_HOST')}:{env('PI_SITE_PATH')}")["id"]
-    lists = f"/sites/{site}/lists"
-    files = graph_all(f"{lists}/{urllib.parse.quote(env('PI_PROCEDURES_LIST'))}/items"
+    lists = f"/sites/{procedure_site()}/lists"
+    files = graph_all(f"{lists}/{urllib.parse.quote(procedures_list())}/items"
                       "?$expand=fields,driveItem($select=webUrl)&$top=500")
     procedures = {}
     for item in files:
@@ -58,7 +73,7 @@ def _load():
             "criticality": f.get("PI_Criticality") or "", "url": (item.get("driveItem") or {}).get("webUrl"),
             "rows": [],
         }
-    for item in graph_all(f"{lists}/{urllib.parse.quote(env('PI_STEPS_LIST'))}/items?$expand=fields&$top=999"):
+    for item in graph_all(f"{lists}/{urllib.parse.quote(steps_list())}/items?$expand=fields&$top=999"):
         f = item["fields"]
         proc = procedures.get(f.get("PI_ProcedureId"))
         if not proc or not f.get("PI_Approved") or _rev(f.get("PI_Revision")) != proc["revision"]:
@@ -88,6 +103,8 @@ def _public_step(row, doc_id):
 
 
 def procedure_ask(body):
+    if not enabled():
+        raise BadRequest("Procedure AI is not set up (no Procedure site address was given at install)")
     _only_fields(body, {"question", "equipment"})
     question = _text(body.get("question"), "question", 3, 1000)
     equipment = body.get("equipment")

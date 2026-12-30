@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://login.microsoftonline.com https://management.azure.com https://graph.microsoft.com https://*.azurewebsites.net; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>SOPAI: Azure setup</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="installer.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="product">Azure setup</h1>
+    <p id="site" class="muted"></p>
+  </header>
+
+  <section id="step-signin">
+    <p>Installs the SOPAI assistants (Employee AI, Management AI, Procedure AI) into your own Azure subscription and
+      connects them to this SharePoint site.</p>
+    <p>Sign in as a <strong>Global Administrator</strong> who is also <strong>Owner</strong> of a paid Azure
+      subscription. The first time, Microsoft asks you to approve the installer for your organisation.</p>
+    <button id="signin" type="button">Sign in with Microsoft</button>
+  </section>
+
+  <section id="step-choose" hidden>
+    <label>Azure subscription <select id="subscription"></select></label>
+    <label>Region <select id="region"></select></label>
+    <div id="project-choices"></div>
+    <div id="summary">
+      <p><strong>Install will:</strong></p>
+      <ul>
+        <li>create a new resource group <code>rg-sopai-&lt;short name&gt;</code> with a Function App, Azure OpenAI,
+          storage, Key Vault and monitoring (about 10 minutes)</li>
+        <li>give the app access to <strong>this SharePoint site</strong> (manage) and the procedure site, if given
+          (read only). No other site, mailbox or user data</li>
+        <li>save the API address and key in this site's <code>SOPAI Settings</code> list (admins only)</li>
+      </ul>
+    </div>
+    <button id="install" type="button">Install</button>
+    <button id="resume" type="button" hidden>Resume the unfinished install</button>
+  </section>
+
+  <section id="step-progress" hidden>
+    <ol id="stages"></ol>
+  </section>
+
+  <p id="message" role="status"></p>
+</main>
+<script type="module" src="installer.js"></script>
+</body>
+</html>

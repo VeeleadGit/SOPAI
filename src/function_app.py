@@ -4,6 +4,7 @@ POST /api/employee/ask        {"question": "...", "allowedDocumentIds": ["..."] 
 POST /api/management/check    {"title": "...", "type": "Policy|Procedure", "department": "...", "description": "..."}
 POST /api/procedure/ask       {"question": "...", "equipment": "..." (optional)}  - Procedure Steps list
 POST /api/process             re-process SharePoint documents now (also runs nightly)
+GET  /api/setup/check         plain-language readiness report; creates the AI-Processed library on first run
 All HTTP routes need a function key (x-functions-key header). Keep the key on a server, never in browser code.
 """
 import json
@@ -13,6 +14,7 @@ import azure.functions as func
 
 from bots import BadRequest, employee_ask, management_check
 from procedure_bot import procedure_ask
+from setup_check import setup_check
 from processing import process_all
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
@@ -65,6 +67,16 @@ def process_now(req: func.HttpRequest) -> func.HttpResponse:
         return _reply({"error": "Processing failed; see logs."}, 500)
 
 
-@app.timer_trigger(schedule="0 30 20 * * *", arg_name="timer")  # 20:30 UTC = 02:00 IST, nightly reconcile
+@app.route(route="setup/check", methods=["GET"])
+def setup_check_route(req: func.HttpRequest) -> func.HttpResponse:
+    try:
+        return _reply(setup_check())
+    except Exception:
+        logging.exception("setup check failed")
+        return _reply({"error": "Setup check failed; see logs."}, 500)
+
+
+# NIGHTLY_SCHEDULE app setting (NCRONTAB, UTC), e.g. "0 30 20 * * *" = 02:00 IST
+@app.timer_trigger(schedule="%NIGHTLY_SCHEDULE%", arg_name="timer")
 def nightly_process(timer: func.TimerRequest) -> None:
     logging.info("nightly processing: %s", process_all())

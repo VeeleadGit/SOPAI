@@ -10,10 +10,17 @@ import datetime
 import json
 import logging
 
-from core import chat_json, drive_id, graph, graph_all, list_path, read_json, write_json
+from core import chat_json, drive_id, graph, graph_all, list_path, read_json, setting, write_json
 from extract import extract_sections
 
-LIBRARIES = {"Policy": "Policy Documents", "Procedure": "Procedure Documents"}
+def libraries():
+    return {"Policy": setting("POLICY_LIBRARY", "Policy Documents"),
+            "Procedure": setting("PROCEDURE_LIBRARY", "Procedure Documents")}
+
+
+def lookup_lists():
+    return {"dept": setting("DEPARTMENTS_LIST", "Policy Departments"),
+            "cat": setting("CATEGORIES_LIST", "Policy Categories")}
 STATUS = {"Published": "Active", "Inactive": "Inactive"}
 
 CHANGES_PROMPT = (
@@ -120,10 +127,10 @@ def process_item(kind, lib, item, lookups):
 
 def process_all():
     """Process every Published/Inactive document and rewrite catalog.json. Returns a short report."""
-    lookups = {"dept": _lookup_titles("Policy Departments"), "cat": _lookup_titles("Policy Categories")}
+    lookups = {k: _lookup_titles(name) for k, name in lookup_lists().items()}
     catalog = {d["documentId"]: d for d in (read_json("catalog.json") or {}).get("documents", [])}
     report = []
-    for kind, lib in LIBRARIES.items():
+    for kind, lib in libraries().items():
         for item in graph_all(f"{list_path(lib)}/items?$expand=fields,driveItem($select=id,name,webUrl)"):
             f = item["fields"]
             doc_id = f.get("VL_DocumentId")
