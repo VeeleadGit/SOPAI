@@ -33,15 +33,18 @@ jobs:
             exit 1
           fi
 
-      - name: Check azuredeploy.json is rebuilt from main.bicep
+      - name: Check azuredeploy.json and grant.json are rebuilt from Bicep
         run: |
           curl -fsSL -o bicep https://github.com/Azure/bicep/releases/download/v0.49.2/bicep-linux-x64
           chmod +x bicep
-          ./bicep build infra/main.bicep --outfile /tmp/azuredeploy.json
-          if ! diff -q <(jq -S 'del(.metadata._generator)' /tmp/azuredeploy.json) <(jq -S 'del(.metadata._generator)' infra/azuredeploy.json); then
-            echo "infra/azuredeploy.json is out of date. Run: node scripts/template.js" >&2
-            exit 1
-          fi
+          for pair in main:azuredeploy grant:grant; do
+            src="${pair%%:*}"; out="${pair##*:}"
+            ./bicep build "infra/$src.bicep" --outfile "/tmp/$out.json"
+            if ! diff -q <(jq -S 'del(.metadata._generator)' "/tmp/$out.json") <(jq -S 'del(.metadata._generator)' "infra/$out.json"); then
+              echo "infra/$out.json is out of date. Run: node scripts/template.js" >&2
+              exit 1
+            fi
+          done
 
       - uses: actions/setup-python@v5
         with:

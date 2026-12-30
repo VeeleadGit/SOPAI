@@ -16,7 +16,8 @@ import azure.functions as func
 
 from bots import BadRequest, employee_ask, management_check
 from procedure_bot import procedure_ask
-from setup_check import setup_check
+from core import HttpError
+from setup_check import PERMISSION_HINT, setup_check
 from setup_save import save_settings
 from processing import process_all
 
@@ -95,5 +96,10 @@ def save_setup(timer: func.TimerRequest) -> None:
         for c in result["checks"]:
             if not c["ok"]:
                 logging.warning("setup check failed: %s: %s", c["name"], c["detail"])
+    except HttpError as e:
+        if e.code in (401, 403):
+            logging.warning("save setup: %s", PERMISSION_HINT)
+        else:
+            logging.exception("save setup failed")
     except Exception:
         logging.exception("save setup failed")

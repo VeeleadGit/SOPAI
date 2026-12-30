@@ -16,9 +16,9 @@ PROCEDURE_COLUMNS = ["PI_DocId", "PI_Revision", "PI_Lifecycle", "PI_Equipment", 
 STEP_COLUMNS = ["PI_StepId", "PI_ProcedureId", "PI_Revision", "PI_RowType", "PI_StepNo", "PI_DisplayOrder",
                 "PI_Section", "PI_Description", "PI_ExpectedResult", "PI_Warning", "PI_ReadingJson", "PI_RulesJson",
                 "PI_Approved"]
-PERMISSION_HINT = ("SharePoint permission (Sites.Manage.All, granted by the deployment) is not active yet. It can take "
-                   "up to 15 minutes; the app checks again every 5 minutes by itself. If it stays red, redeploy the "
-                   "template as a Global Administrator.")
+PERMISSION_HINT = ("SharePoint permission (Sites.Manage.All) is not active yet. A Global Administrator must run the "
+                   "grantCommand from the deployment outputs once in Azure Cloud Shell (https://shell.azure.com). "
+                   "After that it can take up to 15 minutes; the app checks again every 5 minutes by itself.")
 
 
 def config_list():

@@ -1,4 +1,5 @@
 """Shared helpers: settings, tokens, Microsoft Graph, Azure OpenAI and the AI-Processed library."""
+import base64
 import json
 import os
 import re
@@ -73,11 +74,21 @@ def _identity_token(resource):
     return d["accessToken"], int(d.get("expires_on") or time.time() + 1800)
 
 
+def _has_roles(token):
+    """True when the token carries application permissions (absent until the admin runs the grant command)."""
+    try:
+        part = token.split(".")[1]
+        return bool(json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("roles"))
+    except (IndexError, ValueError):
+        return True
+
+
 def graph_token():
     """Client secret when GRAPH_SECRET is set (existing installs); otherwise the managed identity (template)."""
     def fetch():
         if not os.environ.get("GRAPH_SECRET"):
-            return _identity_token("https://graph.microsoft.com")
+            token, expires = _identity_token("https://graph.microsoft.com")
+            return token, expires if _has_roles(token) else 0  # no permission yet: ask again next time
         form = urllib.parse.urlencode({
             "client_id": env("GRAPH_CLIENT_ID"), "client_secret": env("GRAPH_SECRET"),
             "scope": "https://graph.microsoft.com/.default", "grant_type": "client_credentials"}).encode()

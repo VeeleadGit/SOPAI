@@ -1,6 +1,5 @@
 // SOPAI: Policy & Procedure AI for SharePoint. One-click install into a new resource group.
 // Build: az bicep build --file infra/main.bicep --outfile infra/azuredeploy.json   (or: node scripts/template.js)
-extension microsoftGraphV1
 var release = loadJsonContent('release.json')
 
 @description('Short name used to build every resource name (3-12 lowercase letters or digits).')
@@ -252,24 +251,12 @@ resource rKeys 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   properties: { principalId: principalId, principalType: 'ServicePrincipal', roleDefinitionId: keyRole.id }
 }
 
-// ---------------------------------------------------------------- Microsoft Graph: SharePoint access
-// Granted by the deployment itself (deploy from the Azure portal as a Global Administrator).
-// Sites.Manage.All: read/write items and files and create lists/libraries (the app creates AI-Processed).
-resource graphSp 'Microsoft.Graph/servicePrincipals@v1.0' existing = {
-  appId: '00000003-0000-0000-c000-000000000000'
-}
-resource graphGrant 'Microsoft.Graph/appRoleAssignedTo@v1.0' = {
-  appRoleId: '0c0bf378-bf22-4481-8f81-9e89a9b4960a' // Sites.Manage.All
-  principalId: principalId
-  resourceId: graphSp.id
-}
-
 // ---------------------------------------------------------------- code install
 resource code 'Microsoft.Web/sites/extensions@2024-04-01' = {
   parent: func
   name: 'onedeploy'
   properties: { packageUri: packageUri, remoteBuild: false }
-  dependsOn: [ rBlob, rQueue, rTable, rDeployBlob, rKeys, graphGrant, container ]
+  dependsOn: [ rBlob, rQueue, rTable, rDeployBlob, rKeys, container ]
 }
 
 // ---------------------------------------------------------------- outputs (portal final page + SPFx installer)
@@ -281,7 +268,7 @@ output setupCheckUrl string = 'https://${func.properties.defaultHostName}/api/se
 output functionAppName string = func.name
 @description('Function App resource ID (used to read the function key).')
 output functionAppResourceId string = func.id
-@description('Object ID of the app identity (has Sites.Manage.All).')
+@description('Object ID of the app identity (gets Sites.Manage.All from grantCommand).')
 output grantTo string = principalId
 @description('Same as grantTo (for support).')
 output managedIdentityObjectId string = principalId
@@ -289,7 +276,9 @@ output managedIdentityObjectId string = principalId
 output procedureAiEnabled bool = hasProcedure
 @description('Where to find the function key in the portal.')
 output keyLocation string = 'Azure portal > ${func.name} > Functions > App keys > default'
+@description('Run once in Azure Cloud Shell (shell.azure.com, Bash or PowerShell) as a Global Administrator: gives the app SharePoint access (Microsoft Graph Sites.Manage.All), then restarts the app so it picks the permission up at once.')
+output grantCommand string = 'az deployment group create -g ${resourceGroup().name} -n sopai-grant --template-uri https://raw.githubusercontent.com/${release.repo}/${release.tag}/infra/grant.json -p principalId=${principalId} && az functionapp restart -g ${resourceGroup().name} -n ${func.name}'
 @description('What to do after the deployment.')
-output nextSteps string = 'Nothing to do. Within about 15 minutes the app checks SharePoint, every list and the AI model, then saves its address and key in the site list Policy Configuration (row azureSetup, stage done, written last).'
+output nextSteps string = 'One step: open https://shell.azure.com as a Global Administrator and run grantCommand (shown above). Within about 15 minutes the app checks SharePoint, every list and the AI model, then saves its address and key in the site list Policy Configuration (row azureSetup, stage done, written last).'
 @description('Template release tag.')
 output templateVersion string = release.tag

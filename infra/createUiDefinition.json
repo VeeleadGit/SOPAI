@@ -115,7 +115,7 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "style": "Info",
-              "text": "Deploy as a Global Administrator: the deployment gives the app the Microsoft Graph permission Sites.Manage.All (read, write and create lists in SharePoint sites). The SPFx lists must already exist on the policy site, including Policy Configuration. About 15 minutes after the deployment the app checks everything and saves its address and key in Policy Configuration (row azureSetup, stage done)."
+              "text": "After Create: one step for a Global Administrator. When the deployment finishes, open Outputs, copy grantCommand, open https://shell.azure.com (Bash or PowerShell) and paste it. It gives the app the Microsoft Graph permission Sites.Manage.All (read, write and create lists in SharePoint sites). The SPFx lists must already exist on the policy site, including Policy Configuration. Within about 15 minutes after that, the app checks everything and saves its address and key in Policy Configuration (row azureSetup, stage done)."
             }
           }
         ]

@@ -1,6 +1,6 @@
 # SOPAI: Azure setup from SPFx, handover
 
-**For:** the SPFx team. **From:** the backend team. **Template version:** `v1.1.2`.
+**For:** the SPFx team. **From:** the backend team. **Template version:** `v1.1.3`.
 
 SOPAI is the AI backend behind three assistants: **Employee AI** (answers questions from published policies),
 **Management AI** (checks a new policy request for duplicates) and **Procedure AI** (gives technicians approved steps
@@ -12,12 +12,16 @@ How the setup works:
    customer).
 2. The customer's **Global Administrator**, who is also **Owner of a paid Azure subscription**, fills in the form and
    clicks **Create**.
-3. The deployment builds everything, gives the app its SharePoint permission and installs the code. Nobody runs a
-   command afterwards.
-4. Within about 15 minutes the app tests SharePoint, every list and column, and the AI model. **Only if everything
+3. The deployment builds everything and installs the code (5-15 minutes).
+4. **One step for the Global Admin:** on the deployment's **Outputs** page, copy **`grantCommand`**, open
+   **https://shell.azure.com** (Bash or PowerShell) and paste it. It gives the app its SharePoint permission
+   (Microsoft Graph `Sites.Manage.All`). Why this is a separate step: Microsoft only allows Microsoft Graph
+   permissions in templates from Azure CLI / PowerShell, not from the portal form. Cloud Shell is Azure CLI in the
+   browser, so nothing needs to be installed.
+5. Within about 15 minutes after that the app tests SharePoint, every list and column, and the AI model. **Only if everything
    passes**, it writes its connection details into the site's **Policy Configuration** list, with the row
    **`azureSetup`** (`"stage": "done"`) written **last**.
-5. The web part reads those rows and shows **Connected**.
+6. The web part reads those rows and shows **Connected**.
 
 ---
 
@@ -26,9 +30,9 @@ How the setup works:
 ```ts
 const AZURE_SETUP_URL =
   "https://portal.azure.com/#create/Microsoft.Template/uri/" +
-  "https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.2%2Finfra%2Fazuredeploy.json" +
+  "https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.3%2Finfra%2Fazuredeploy.json" +
   "/createUIDefinitionUri/" +
-  "https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.2%2Finfra%2FcreateUiDefinition.json";
+  "https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.3%2Finfra%2FcreateUiDefinition.json";
 
 private openAzureSetup(): void {
   window.open(AZURE_SETUP_URL, "_blank", "noopener");
@@ -53,6 +57,18 @@ private openAzureSetup(): void {
 | Nightly refresh | NCRONTAB in UTC; default `0 30 20 * * *` = 02:00 IST |
 
 If the portal asks **"Do you trust the authors' code?"**, choose **Yes**, or the model list stays empty.
+
+After **Create** finishes: **Outputs → `grantCommand`** → copy → open https://shell.azure.com → paste → Enter. It looks
+like this (the resource group and ID are filled in for each install):
+
+```
+az deployment group create -g <resource group> -n sopai-grant --template-uri https://raw.githubusercontent.com/VeeleadGit/SOPAI/v1.1.3/infra/grant.json -p principalId=<app identity id> && az functionapp restart -g <resource group> -n <function app>
+```
+
+The restart matters: without it the app can keep using its old sign-in token (without the permission) for hours.
+
+Running it twice is harmless. If the Outputs page was closed: Azure portal → the resource group → **Deployments** →
+the SOPAI deployment → **Outputs**.
 
 ## 3. What the SPFx package must create (before the button is used)
 
@@ -83,7 +99,7 @@ Checked on the test site `/sites/PolicyAndProcedure`: every list and column abov
 | `functionKey` | The function key (secret) |
 | `functionAppName` | `func-<short name>-<suffix>` |
 | `functionAppResourceId` | `/subscriptions/…/resourceGroups/…/providers/Microsoft.Web/sites/…` |
-| `templateVersion` | `v1.1.2` |
+| `templateVersion` | `v1.1.3` |
 | **`azureSetup`** (written **last**) | JSON, below |
 
 ```json
@@ -91,7 +107,7 @@ Checked on the test site `/sites/PolicyAndProcedure`: every list and column abov
   "stage": "done",
   "apiBaseUrl": "https://func-<short name>-<suffix>.azurewebsites.net/api",
   "functionAppName": "func-<short name>-<suffix>",
-  "templateVersion": "v1.1.2",
+  "templateVersion": "v1.1.3",
   "procedureAiEnabled": false,
   "installedOn": "2026-12-30T15:49:00+00:00",
   "updatedOn": "2026-12-30T15:49:00+00:00"
@@ -143,11 +159,13 @@ never put the key in the .sppkg or source code. A later version can replace the 
 | Step | Who | Time |
 |---|---|---|
 | Azure resources, AI model, code install | Azure deployment | 5-15 min |
-| SharePoint permission `Sites.Manage.All` for the app | The deployment (needs the Global Admin) | Included |
+| SharePoint permission `Sites.Manage.All` for the app | The Global Admin runs `grantCommand` in Cloud Shell | 1 min |
+| Permission becomes active | Microsoft | Usually within 15 min |
 | Checks: site, every list and column, AI-Processed library (created if missing), AI model | The app, every 5 min until all pass | Usually the first run |
 | Save the rows, `azureSetup` last | The app | Right after the checks pass |
 
-If the rows never appear: the **Outputs** of the deployment show `setupCheckUrl`. Opening it with the function key
+If the rows never appear, first check that `grantCommand` was run (Azure portal → Microsoft Entra ID → Enterprise
+applications → filter *Managed Identities* → `func-…` → Permissions should list `Sites.Manage.All`). Then: the **Outputs** of the deployment show `setupCheckUrl`. Opening it with the function key
 (Azure portal → the Function App → App keys) lists exactly which check fails, e.g. a missing list or column.
 
 **What `Sites.Manage.All` allows:** the app can read and write items and files, and create lists and libraries, in the
@@ -157,7 +175,7 @@ sites.
 ## 7. Updating and uninstalling
 
 - **Update:** the admin opens the new version's button URL and deploys into the **same resource group with the same
-  short name**. The app rewrites the rows (`saving` → `done`).
+  short name**. The app rewrites the rows (`saving` → `done`). The permission stays; `grantCommand` is not needed again.
 - **Reinstall into a new resource group:** the new install takes the rows over once. The old install sees that the
   rows name another app and stops writing. Delete the old resource group afterwards.
 - **Uninstall:** delete the resource group in the Azure portal, then delete the six rows above. SharePoint lists and
@@ -167,7 +185,8 @@ sites.
 ## 8. Test checklist (please report back)
 
 - [ ] Button opens the portal form in a new tab.
-- [ ] Global Admin deploys → within about 20 minutes the six rows exist and `azureSetup.stage` is `done`.
+- [ ] Global Admin deploys from the portal form → deployment **Succeeded**, Outputs show `grantCommand`.
+- [ ] Global Admin runs `grantCommand` in Cloud Shell → within about 20 minutes the six rows exist and `azureSetup.stage` is `done`.
 - [ ] Web part shows Connected and the Employee AI answers with the saved key.
 - [ ] A missing list (e.g. Policy Categories renamed): no rows are written; the setup check names the list.
 - [ ] Deploying again into the same resource group: rows updated, nothing duplicated.

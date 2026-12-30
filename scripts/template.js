@@ -1,5 +1,5 @@
 // Usage: node scripts/template.js <tag> [owner/repo]
-// Sets infra/release.json and the installer page's pinned template, rebuilds infra/azuredeploy.json and prints the Deploy to Azure link.
+// Sets infra/release.json and the installer page's pinned template, rebuilds infra/azuredeploy.json and infra/grant.json and prints the Deploy to Azure link.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -18,8 +18,9 @@ cfg.templateVersion = tag;
 cfg.templateUrl = `https://raw.githubusercontent.com/${repo}/${tag}/infra/azuredeploy.json`;
 writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + "\n");
 
-execFileSync("az", ["bicep", "build", "--file", "infra/main.bicep", "--outfile", "infra/azuredeploy.json"],
-  { stdio: "inherit", shell: process.platform === "win32" });
+for (const [src, out] of [["main.bicep", "azuredeploy.json"], ["grant.bicep", "grant.json"]])
+  execFileSync("az", ["bicep", "build", "--file", `infra/${src}`, "--outfile", `infra/${out}`],
+    { stdio: "inherit", shell: process.platform === "win32" });
 
 const raw = `https://raw.githubusercontent.com/${repo}/${tag}/infra`;
 const enc = encodeURIComponent;
