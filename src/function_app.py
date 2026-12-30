@@ -5,6 +5,8 @@ POST /api/management/check    {"title": "...", "type": "Policy|Procedure", "depa
 POST /api/procedure/ask       {"question": "...", "equipment": "..." (optional)}  - Procedure Steps list
 POST /api/process             re-process SharePoint documents now (also runs nightly)
 GET  /api/setup/check         plain-language readiness report; creates the AI-Processed library on first run
+Timer every 5 minutes         when every check passes, saves address + key in the site's configuration list
+                              (rows apiBaseUrl, functionKey, ..., azureSetup {"stage": "done"} last)
 All HTTP routes need a function key (x-functions-key header). Keep the key on a server, never in browser code.
 """
 import json
@@ -15,6 +17,7 @@ import azure.functions as func
 from bots import BadRequest, employee_ask, management_check
 from procedure_bot import procedure_ask
 from setup_check import setup_check
+from setup_save import save_settings
 from processing import process_all
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
@@ -80,3 +83,17 @@ def setup_check_route(req: func.HttpRequest) -> func.HttpResponse:
 @app.timer_trigger(schedule="%NIGHTLY_SCHEDULE%", arg_name="timer")
 def nightly_process(timer: func.TimerRequest) -> None:
     logging.info("nightly processing: %s", process_all())
+
+
+# Every 5 minutes: once all checks pass, save the connection details in the site's configuration list.
+# Does nothing when they are already saved for this version and key.
+@app.timer_trigger(schedule="0 */5 * * * *", arg_name="timer", run_on_startup=True)
+def save_setup(timer: func.TimerRequest) -> None:
+    try:
+        result = save_settings()
+        logging.info("save setup: %s", result["reason"])
+        for c in result["checks"]:
+            if not c["ok"]:
+                logging.warning("setup check failed: %s: %s", c["name"], c["detail"])
+    except Exception:
+        logging.exception("save setup failed")

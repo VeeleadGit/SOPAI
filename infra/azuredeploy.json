@@ -1,11 +1,12 @@
 {
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "languageVersion": "2.0",
   "contentVersion": "1.0.0.0",
   "metadata": {
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "1369203079845927583"
+      "templateHash": "16566084401956439341"
     }
   },
   "parameters": {
@@ -85,15 +86,15 @@
   "variables": {
     "$fxv#0": {
       "repo": "VeeleadGit/SOPAI",
-      "tag": "v1.0.1"
+      "tag": "v1.1.0"
     },
     "$fxv#1": {
       "repo": "VeeleadGit/SOPAI",
-      "tag": "v1.0.1"
+      "tag": "v1.1.0"
     },
     "$fxv#2": {
       "repo": "VeeleadGit/SOPAI",
-      "tag": "v1.0.1"
+      "tag": "v1.1.0"
     },
     "release": "[variables('$fxv#0')]",
     "policyParts": "[split(trim(parameters('policySiteUrl')), '/')]",
@@ -123,8 +124,14 @@
       "kvSecretsUser": "4633458b-17de-408a-b874-0445c86b69e6"
     }
   },
-  "resources": [
-    {
+  "imports": {
+    "microsoftGraphV1": {
+      "provider": "MicrosoftGraph",
+      "version": "1.0.0"
+    }
+  },
+  "resources": {
+    "storage": {
       "type": "Microsoft.Storage/storageAccounts",
       "apiVersion": "2023-05-01",
       "name": "[variables('names').storage]",
@@ -140,23 +147,23 @@
         "supportsHttpsTrafficOnly": true
       }
     },
-    {
+    "blobSvc": {
       "type": "Microsoft.Storage/storageAccounts/blobServices",
       "apiVersion": "2023-05-01",
       "name": "[format('{0}/{1}', variables('names').storage, 'default')]",
       "dependsOn": [
-        "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]"
+        "storage"
       ]
     },
-    {
+    "container": {
       "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
       "apiVersion": "2023-05-01",
       "name": "[format('{0}/{1}/{2}', variables('names').storage, 'default', variables('deployContainer'))]",
       "dependsOn": [
-        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', variables('names').storage, 'default')]"
+        "blobSvc"
       ]
     },
-    {
+    "law": {
       "type": "Microsoft.OperationalInsights/workspaces",
       "apiVersion": "2023-09-01",
       "name": "[variables('names').law]",
@@ -168,7 +175,7 @@
         "retentionInDays": 30
       }
     },
-    {
+    "appi": {
       "type": "Microsoft.Insights/components",
       "apiVersion": "2020-02-02",
       "name": "[variables('names').appi]",
@@ -180,10 +187,10 @@
         "DisableLocalAuth": true
       },
       "dependsOn": [
-        "[resourceId('Microsoft.OperationalInsights/workspaces', variables('names').law)]"
+        "law"
       ]
     },
-    {
+    "kv": {
       "type": "Microsoft.KeyVault/vaults",
       "apiVersion": "2023-07-01",
       "name": "[variables('names').kv]",
@@ -199,7 +206,7 @@
         "softDeleteRetentionInDays": 7
       }
     },
-    {
+    "aoai": {
       "type": "Microsoft.CognitiveServices/accounts",
       "apiVersion": "2024-10-01",
       "name": "[variables('names').aoai]",
@@ -214,7 +221,7 @@
         "disableLocalAuth": true
       }
     },
-    {
+    "model": {
       "type": "Microsoft.CognitiveServices/accounts/deployments",
       "apiVersion": "2024-10-01",
       "name": "[format('{0}/{1}', variables('names').aoai, parameters('modelName'))]",
@@ -230,10 +237,10 @@
         }
       },
       "dependsOn": [
-        "[resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai)]"
+        "aoai"
       ]
     },
-    {
+    "plan": {
       "type": "Microsoft.Web/serverfarms",
       "apiVersion": "2024-04-01",
       "name": "[variables('names').plan]",
@@ -247,7 +254,7 @@
         "reserved": true
       }
     },
-    {
+    "func": {
       "type": "Microsoft.Web/sites",
       "apiVersion": "2024-04-01",
       "name": "[variables('names').func]",
@@ -263,7 +270,7 @@
           "deployment": {
             "storage": {
               "type": "blobContainer",
-              "value": "[format('{0}{1}', reference(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), '2023-05-01').primaryEndpoints.blob, variables('deployContainer'))]",
+              "value": "[format('{0}{1}', reference('storage').primaryEndpoints.blob, variables('deployContainer'))]",
               "authentication": {
                 "type": "SystemAssignedIdentity"
               }
@@ -299,7 +306,7 @@
             },
             {
               "name": "APPLICATIONINSIGHTS_CONNECTION_STRING",
-              "value": "[reference(resourceId('Microsoft.Insights/components', variables('names').appi), '2020-02-02').ConnectionString]"
+              "value": "[reference('appi').ConnectionString]"
             },
             {
               "name": "APPLICATIONINSIGHTS_AUTHENTICATION_STRING",
@@ -307,7 +314,7 @@
             },
             {
               "name": "AOAI_ENDPOINT",
-              "value": "[reference(resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai), '2024-10-01').endpoint]"
+              "value": "[reference('aoai').endpoint]"
             },
             {
               "name": "AOAI_DEPLOYMENT",
@@ -340,109 +347,174 @@
             {
               "name": "SOPAI_VERSION",
               "value": "[variables('release').tag]"
+            },
+            {
+              "name": "FUNCTION_APP_RESOURCE_ID",
+              "value": "[resourceId('Microsoft.Web/sites', variables('names').func)]"
+            },
+            {
+              "name": "CONFIG_LIST_URL",
+              "value": "Lists/PolicyConfiguration"
             }
           ]
         }
       },
       "dependsOn": [
-        "[resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai)]",
-        "[resourceId('Microsoft.Insights/components', variables('names').appi)]",
-        "[resourceId('Microsoft.CognitiveServices/accounts/deployments', variables('names').aoai, parameters('modelName'))]",
-        "[resourceId('Microsoft.Web/serverfarms', variables('names').plan)]",
-        "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]"
+        "aoai",
+        "appi",
+        "model",
+        "plan",
+        "storage"
       ]
     },
-    {
+    "rBlob": {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]",
       "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), resourceId('Microsoft.Web/sites', variables('names').func), variables('roles').blobOwner)]",
       "properties": {
-        "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]",
+        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal",
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roles').blobOwner)]"
       },
       "dependsOn": [
-        "[resourceId('Microsoft.Web/sites', variables('names').func)]",
-        "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]"
+        "func",
+        "storage"
       ]
     },
-    {
+    "rQueue": {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]",
       "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), resourceId('Microsoft.Web/sites', variables('names').func), variables('roles').queueContrib)]",
       "properties": {
-        "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]",
+        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal",
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roles').queueContrib)]"
       },
       "dependsOn": [
-        "[resourceId('Microsoft.Web/sites', variables('names').func)]",
-        "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]"
+        "func",
+        "storage"
       ]
     },
-    {
+    "rTable": {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]",
       "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), resourceId('Microsoft.Web/sites', variables('names').func), variables('roles').tableContrib)]",
       "properties": {
-        "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]",
+        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal",
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roles').tableContrib)]"
       },
       "dependsOn": [
-        "[resourceId('Microsoft.Web/sites', variables('names').func)]",
-        "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]"
+        "func",
+        "storage"
       ]
     },
-    {
+    "rMetrics": {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[resourceId('Microsoft.Insights/components', variables('names').appi)]",
       "name": "[guid(resourceId('Microsoft.Insights/components', variables('names').appi), resourceId('Microsoft.Web/sites', variables('names').func), variables('roles').metricsPublisher)]",
       "properties": {
-        "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]",
+        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal",
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roles').metricsPublisher)]"
       },
       "dependsOn": [
-        "[resourceId('Microsoft.Insights/components', variables('names').appi)]",
-        "[resourceId('Microsoft.Web/sites', variables('names').func)]"
+        "appi",
+        "func"
       ]
     },
-    {
+    "rOpenAi": {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai)]",
       "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai), resourceId('Microsoft.Web/sites', variables('names').func), variables('roles').openAiUser)]",
       "properties": {
-        "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]",
+        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal",
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roles').openAiUser)]"
       },
       "dependsOn": [
-        "[resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai)]",
-        "[resourceId('Microsoft.Web/sites', variables('names').func)]"
+        "aoai",
+        "func"
       ]
     },
-    {
+    "rKv": {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[resourceId('Microsoft.KeyVault/vaults', variables('names').kv)]",
       "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('names').kv), resourceId('Microsoft.Web/sites', variables('names').func), variables('roles').kvSecretsUser)]",
       "properties": {
-        "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]",
+        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal",
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roles').kvSecretsUser)]"
       },
       "dependsOn": [
-        "[resourceId('Microsoft.Web/sites', variables('names').func)]",
-        "[resourceId('Microsoft.KeyVault/vaults', variables('names').kv)]"
+        "func",
+        "kv"
       ]
     },
-    {
+    "keyRole": {
+      "type": "Microsoft.Authorization/roleDefinitions",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(resourceGroup().id, variables('names').func, 'read-own-key')]",
+      "properties": {
+        "roleName": "[format('SOPAI read own function key ({0})', variables('names').func)]",
+        "description": "[format('Lets {0} read its own function keys.', variables('names').func)]",
+        "type": "CustomRole",
+        "permissions": [
+          {
+            "actions": [
+              "Microsoft.Web/sites/read",
+              "Microsoft.Web/sites/host/listkeys/action"
+            ]
+          }
+        ],
+        "assignableScopes": [
+          "[resourceGroup().id]"
+        ]
+      }
+    },
+    "rKeys": {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Web/sites', variables('names').func)]",
+      "name": "[guid(resourceId('Microsoft.Web/sites', variables('names').func), resourceId('Microsoft.Authorization/roleDefinitions', guid(resourceGroup().id, variables('names').func, 'read-own-key')))]",
+      "properties": {
+        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal",
+        "roleDefinitionId": "[resourceId('Microsoft.Authorization/roleDefinitions', guid(resourceGroup().id, variables('names').func, 'read-own-key'))]"
+      },
+      "dependsOn": [
+        "func",
+        "keyRole"
+      ]
+    },
+    "graphSp": {
+      "existing": true,
+      "import": "microsoftGraphV1",
+      "type": "Microsoft.Graph/servicePrincipals@v1.0",
+      "properties": {
+        "appId": "00000003-0000-0000-c000-000000000000"
+      }
+    },
+    "graphGrant": {
+      "import": "microsoftGraphV1",
+      "type": "Microsoft.Graph/appRoleAssignedTo@v1.0",
+      "properties": {
+        "appRoleId": "0c0bf378-bf22-4481-8f81-9e89a9b4960a",
+        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
+        "resourceId": "[reference('graphSp').id]"
+      },
+      "dependsOn": [
+        "func",
+        "graphSp"
+      ]
+    },
+    "code": {
       "type": "Microsoft.Web/sites/extensions",
       "apiVersion": "2024-04-01",
       "name": "[format('{0}/{1}', variables('names').func, 'onedeploy')]",
@@ -451,28 +523,30 @@
         "remoteBuild": false
       },
       "dependsOn": [
-        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', variables('names').storage, 'default', variables('deployContainer'))]",
-        "[resourceId('Microsoft.Web/sites', variables('names').func)]",
-        "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), resourceId('Microsoft.Web/sites', variables('names').func), variables('roles').blobOwner))]",
-        "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), resourceId('Microsoft.Web/sites', variables('names').func), variables('roles').queueContrib))]",
-        "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), resourceId('Microsoft.Web/sites', variables('names').func), variables('roles').tableContrib))]"
+        "container",
+        "func",
+        "graphGrant",
+        "rBlob",
+        "rKeys",
+        "rQueue",
+        "rTable"
       ]
     }
-  ],
+  },
   "outputs": {
     "apiBaseUrl": {
       "type": "string",
       "metadata": {
         "description": "Base address of the AI API. Save in the SPFx AI settings."
       },
-      "value": "[format('https://{0}/api', reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01').defaultHostName)]"
+      "value": "[format('https://{0}/api', reference('func').defaultHostName)]"
     },
     "setupCheckUrl": {
       "type": "string",
       "metadata": {
         "description": "GET with header x-functions-key; ready=true when everything works."
       },
-      "value": "[format('https://{0}/api/setup/check', reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01').defaultHostName)]"
+      "value": "[format('https://{0}/api/setup/check', reference('func').defaultHostName)]"
     },
     "functionAppName": {
       "type": "string",
@@ -491,16 +565,16 @@
     "grantTo": {
       "type": "string",
       "metadata": {
-        "description": "Object ID of the app identity. The installer page grants it access to the SharePoint sites."
+        "description": "Object ID of the app identity (has Sites.Manage.All)."
       },
-      "value": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]"
+      "value": "[reference('func', '2024-04-01', 'full').identity.principalId]"
     },
     "managedIdentityObjectId": {
       "type": "string",
       "metadata": {
         "description": "Same as grantTo (for support)."
       },
-      "value": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]"
+      "value": "[reference('func', '2024-04-01', 'full').identity.principalId]"
     },
     "procedureAiEnabled": {
       "type": "bool",
@@ -521,7 +595,7 @@
       "metadata": {
         "description": "What to do after the deployment."
       },
-      "value": "SharePoint access is not granted by this deployment. Installs from the SOPAI installer page grant it automatically. Portal installs: a Global Admin runs infra/site-access.ps1 (see docs/TEMPLATE.md), waits 5-10 minutes, then opens the setup check."
+      "value": "Nothing to do. Within about 15 minutes the app checks SharePoint, every list and the AI model, then saves its address and key in the site list Policy Configuration (row azureSetup, stage done, written last)."
     },
     "templateVersion": {
       "type": "string",

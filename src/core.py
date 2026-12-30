@@ -1,6 +1,7 @@
 """Shared helpers: settings, tokens, Microsoft Graph, Azure OpenAI and the AI-Processed library."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -113,6 +114,7 @@ def graph_all(path):
 
 
 _ids = {}
+_GUID = re.compile(r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
 
 
 def site_id():
@@ -121,14 +123,43 @@ def site_id():
     return _ids["site"]
 
 
-def list_path(list_name):
-    return f"/sites/{site_id()}/lists/{urllib.parse.quote(list_name)}"
+def _squash(text):
+    return re.sub(r"[\s_-]", "", text or "").lower()
 
 
-def drive_id(list_name):
-    if list_name not in _ids:
-        _ids[list_name] = graph("GET", list_path(list_name) + "/drive")["id"]
-    return _ids[list_name]
+def find_list(ref, site=None):
+    """List ID from its web address inside the site (e.g. 'Lists/PolicyCategories' or 'PolicyDocuments').
+    A list ID is accepted as is. Falls back to the display name without spaces ('AI-Processed', 'Procedure Steps')."""
+    site = site or site_id()
+    key = ("list", site, ref)
+    if key in _ids:
+        return _ids[key]
+    if _GUID.match(ref):
+        return ref
+    want = ref.strip("/").lower()
+    lists = graph_all(f"/sites/{site}/lists?$select=id,displayName,webUrl&$top=500")
+    for match in (
+        lambda l, path: path == want or path.endswith("/" + want),
+        lambda l, path: _squash(l.get("displayName")) == _squash(want.split("/")[-1]),
+    ):
+        for l in lists:
+            path = urllib.parse.unquote(urllib.parse.urlparse(l.get("webUrl", "")).path).strip("/").lower()
+            if match(l, path):
+                _ids[key] = l["id"]
+                return l["id"]
+    raise HttpError(404, f"List not found: {ref}")
+
+
+def list_path(ref, site=None):
+    site = site or site_id()
+    return f"/sites/{site}/lists/{find_list(ref, site)}"
+
+
+def drive_id(ref):
+    key = ("drive", ref)
+    if key not in _ids:
+        _ids[key] = graph("GET", list_path(ref) + "/drive")["id"]
+    return _ids[key]
 
 
 def ai_library():
@@ -136,7 +167,7 @@ def ai_library():
 
 
 def ai_drive():
-    """Drive of the AI-Processed library; creates the library on first use (needs the manage role on the site)."""
+    """Drive of the AI-Processed library; creates the library on first use (Sites.Manage.All)."""
     name = ai_library()
     try:
         return drive_id(name)

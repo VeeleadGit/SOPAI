@@ -4,7 +4,6 @@ Returns {"ready": bool, "checks": [{"name", "ok", "detail"}]}. Also creates the 
 Every check catches its own errors, so one failure never hides the others.
 """
 import os
-import urllib.parse
 
 import procedure_bot
 from core import HttpError, ai_drive, ai_library, chat_json, graph, list_path, setting, site_id
@@ -17,9 +16,14 @@ PROCEDURE_COLUMNS = ["PI_DocId", "PI_Revision", "PI_Lifecycle", "PI_Equipment", 
 STEP_COLUMNS = ["PI_StepId", "PI_ProcedureId", "PI_Revision", "PI_RowType", "PI_StepNo", "PI_DisplayOrder",
                 "PI_Section", "PI_Description", "PI_ExpectedResult", "PI_Warning", "PI_ReadingJson", "PI_RulesJson",
                 "PI_Approved"]
-PERMISSION_HINT = ("SharePoint permission is not active yet. New permissions take 5-10 minutes: wait and run the "
-                   "setup check again. If it stays red, open Azure setup in the SOPAI SharePoint app again (it grants "
-                   "access to the site), or for portal installs a Global Admin runs infra/site-access.ps1 (see the setup guide).")
+PERMISSION_HINT = ("SharePoint permission (Sites.Manage.All, granted by the deployment) is not active yet. It can take "
+                   "up to 15 minutes; the app checks again every 5 minutes by itself. If it stays red, redeploy the "
+                   "template as a Global Administrator.")
+
+
+def config_list():
+    """Web address of the site's configuration list and its value column (Title = setting name)."""
+    return setting("CONFIG_LIST_URL", "Lists/PolicyConfiguration"), setting("CONFIG_VALUE_COLUMN", "VL_Value")
 
 
 def _explain(e):
@@ -35,12 +39,12 @@ def _columns(path):
     return {c["name"]: c for c in cols}
 
 
-def _list_check(name, path, required, choices=None):
-    """One check per list: exists, required columns present, choice values present."""
+def _list_check(name, required, choices=None, site=None):
+    """One check per list (found by its web address): exists, required columns present, choice values present."""
     try:
-        cols = _columns(path)
+        cols = _columns(list_path(name, site))
     except HttpError as e:
-        detail = f"List '{name}' not found. The SPFx package must create it." if e.code == 404 else _explain(e)
+        detail = f"List '{name}' not found on the site. The SPFx package must create it." if e.code == 404 else _explain(e)
         return {"name": f"List: {name}", "ok": False, "detail": detail}
     missing = [c for c in required if c not in cols]
     problems = [f"missing column(s): {', '.join(missing)}"] if missing else []
@@ -74,28 +78,30 @@ def setup_check():
 
     if site_ok:
         for name in libraries().values():
-            checks.append(_list_check(name, list_path(name), POLICY_COLUMNS, {"VL_Status": STATUS_VALUES}))
+            checks.append(_list_check(name, POLICY_COLUMNS, {"VL_Status": STATUS_VALUES}))
         for name in lookup_lists().values():
-            checks.append(_list_check(name, list_path(name), ["Title"]))
+            checks.append(_list_check(name, ["Title"]))
+        config, value_column = config_list()
+        checks.append(_list_check(config, ["Title", value_column]))
         try:
             ai_drive()  # creates the library if it does not exist
             checks.append({"name": f"Library: {ai_library()}", "ok": True, "detail": "Ready (created automatically if it was missing)."})
         except Exception as e:  # noqa: BLE001
             detail = _explain(e)
             if isinstance(e, HttpError) and e.code == 403:
-                detail = "Cannot create the AI-Processed library: the app needs the manage role on the policy site. " + PERMISSION_HINT
+                detail = "Cannot create the AI-Processed library. " + PERMISSION_HINT
             checks.append({"name": f"Library: {ai_library()}", "ok": False, "detail": detail})
 
     # Procedure site (optional)
     if procedure_bot.enabled():
         first_procedure_check = len(checks)
         try:
-            lists = f"/sites/{procedure_bot.procedure_site()}/lists"
+            site = procedure_bot.procedure_site()
             checks.append({"name": "SharePoint access (procedure site)", "ok": True, "detail": "Can open the procedure site."})
             for name, required in ((procedure_bot.procedures_list(), PROCEDURE_COLUMNS),
                                    (procedure_bot.steps_list(), STEP_COLUMNS)):
-                checks.append(_list_check(name, f"{lists}/{urllib.parse.quote(name)}", required,
-                                          {"PI_Lifecycle": ["Active"]} if "PI_Lifecycle" in required else None))
+                checks.append(_list_check(name, required,
+                                          {"PI_Lifecycle": ["Active"]} if "PI_Lifecycle" in required else None, site))
         except Exception as e:  # noqa: BLE001
             checks.append({"name": "SharePoint access (procedure site)", "ok": False, "detail": _explain(e)})
         # Procedure AI is optional: its problems are reported but do not block the policy bots or the install.

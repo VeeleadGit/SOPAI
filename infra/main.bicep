@@ -1,5 +1,6 @@
 // SOPAI: Policy & Procedure AI for SharePoint. One-click install into a new resource group.
 // Build: az bicep build --file infra/main.bicep --outfile infra/azuredeploy.json   (or: node scripts/template.js)
+extension microsoftGraphV1
 var release = loadJsonContent('release.json')
 
 @description('Short name used to build every resource name (3-12 lowercase letters or digits).')
@@ -178,6 +179,8 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'PI_SITE_PATH', value: piSitePath }
         { name: 'NIGHTLY_SCHEDULE', value: nightlySchedule }
         { name: 'SOPAI_VERSION', value: release.tag }
+        { name: 'FUNCTION_APP_RESOURCE_ID', value: resourceId('Microsoft.Web/sites', names.func) }
+        { name: 'CONFIG_LIST_URL', value: 'Lists/PolicyConfiguration' }
       ]
     }
   }
@@ -217,12 +220,41 @@ resource rKv 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   properties: { principalId: principalId, principalType: 'ServicePrincipal', roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.kvSecretsUser) }
 }
 
+// The app reads its own function key (to save it in the site's configuration list): one action on itself only.
+resource keyRole 'Microsoft.Authorization/roleDefinitions@2022-04-01' = {
+  name: guid(resourceGroup().id, names.func, 'read-own-key')
+  properties: {
+    roleName: 'SOPAI read own function key (${names.func})'
+    description: 'Lets ${names.func} read its own function keys.'
+    type: 'CustomRole'
+    permissions: [ { actions: [ 'Microsoft.Web/sites/read', 'Microsoft.Web/sites/host/listkeys/action' ] } ]
+    assignableScopes: [ resourceGroup().id ]
+  }
+}
+resource rKeys 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: func
+  name: guid(func.id, keyRole.id)
+  properties: { principalId: principalId, principalType: 'ServicePrincipal', roleDefinitionId: keyRole.id }
+}
+
+// ---------------------------------------------------------------- Microsoft Graph: SharePoint access
+// Granted by the deployment itself (deploy from the Azure portal as a Global Administrator).
+// Sites.Manage.All: read/write items and files and create lists/libraries (the app creates AI-Processed).
+resource graphSp 'Microsoft.Graph/servicePrincipals@v1.0' existing = {
+  appId: '00000003-0000-0000-c000-000000000000'
+}
+resource graphGrant 'Microsoft.Graph/appRoleAssignedTo@v1.0' = {
+  appRoleId: '0c0bf378-bf22-4481-8f81-9e89a9b4960a' // Sites.Manage.All
+  principalId: principalId
+  resourceId: graphSp.id
+}
+
 // ---------------------------------------------------------------- code install
 resource code 'Microsoft.Web/sites/extensions@2024-04-01' = {
   parent: func
   name: 'onedeploy'
   properties: { packageUri: packageUri, remoteBuild: false }
-  dependsOn: [ rBlob, rQueue, rTable, container ]
+  dependsOn: [ rBlob, rQueue, rTable, rKeys, graphGrant, container ]
 }
 
 // ---------------------------------------------------------------- outputs (portal final page + SPFx installer)
@@ -234,7 +266,7 @@ output setupCheckUrl string = 'https://${func.properties.defaultHostName}/api/se
 output functionAppName string = func.name
 @description('Function App resource ID (used to read the function key).')
 output functionAppResourceId string = func.id
-@description('Object ID of the app identity. The installer page grants it access to the SharePoint sites.')
+@description('Object ID of the app identity (has Sites.Manage.All).')
 output grantTo string = principalId
 @description('Same as grantTo (for support).')
 output managedIdentityObjectId string = principalId
@@ -243,6 +275,6 @@ output procedureAiEnabled bool = hasProcedure
 @description('Where to find the function key in the portal.')
 output keyLocation string = 'Azure portal > ${func.name} > Functions > App keys > default'
 @description('What to do after the deployment.')
-output nextSteps string = 'SharePoint access is not granted by this deployment. Installs from the SOPAI installer page grant it automatically. Portal installs: a Global Admin runs infra/site-access.ps1 (see docs/TEMPLATE.md), waits 5-10 minutes, then opens the setup check.'
+output nextSteps string = 'Nothing to do. Within about 15 minutes the app checks SharePoint, every list and the AI model, then saves its address and key in the site list Policy Configuration (row azureSetup, stage done, written last).'
 @description('Template release tag.')
 output templateVersion string = release.tag

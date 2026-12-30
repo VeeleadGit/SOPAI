@@ -9,10 +9,9 @@ Rules:
 import json
 import logging
 import time
-import urllib.parse
 
 from bots import BadRequest, _only_fields, _text
-from core import chat_json, env, graph, graph_all, setting
+from core import chat_json, env, graph, graph_all, list_path, setting
 
 NOT_FOUND = ("I could not find an approved procedure for this. "
              "Please contact your supervisor or the procedure owner.")
@@ -41,23 +40,28 @@ def enabled():
 
 
 def procedures_list():
-    return setting("PI_PROCEDURES_LIST", "Procedures")
+    return setting("PI_PROCEDURES_LIST", "Procedures")  # web address inside the procedure site
 
 
 def steps_list():
-    return setting("PI_STEPS_LIST", "Procedure Steps")
+    return setting("PI_STEPS_LIST", "Lists/ProcedureSteps")
+
+
+_SITE = {}
 
 
 def procedure_site():
-    return graph("GET", f"/sites/{setting('PI_HOST') or env('SP_HOST')}:{env('PI_SITE_PATH')}")["id"]
+    if "id" not in _SITE:
+        _SITE["id"] = graph("GET", f"/sites/{setting('PI_HOST') or env('SP_HOST')}:{env('PI_SITE_PATH')}")["id"]
+    return _SITE["id"]
 
 
 def _load():
     """Active procedures (latest revision) with their approved rows, cached."""
     if _CACHE["data"] and time.time() - _CACHE["at"] < CACHE_SECONDS:
         return _CACHE["data"]
-    lists = f"/sites/{procedure_site()}/lists"
-    files = graph_all(f"{lists}/{urllib.parse.quote(procedures_list())}/items"
+    site = procedure_site()
+    files = graph_all(f"{list_path(procedures_list(), site)}/items"
                       "?$expand=fields,driveItem($select=webUrl)&$top=500")
     procedures = {}
     for item in files:
@@ -73,7 +77,7 @@ def _load():
             "criticality": f.get("PI_Criticality") or "", "url": (item.get("driveItem") or {}).get("webUrl"),
             "rows": [],
         }
-    for item in graph_all(f"{lists}/{urllib.parse.quote(steps_list())}/items?$expand=fields&$top=999"):
+    for item in graph_all(f"{list_path(steps_list(), site)}/items?$expand=fields&$top=999"):
         f = item["fields"]
         proc = procedures.get(f.get("PI_ProcedureId"))
         if not proc or not f.get("PI_Approved") or _rev(f.get("PI_Revision")) != proc["revision"]:

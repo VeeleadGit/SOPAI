@@ -14,13 +14,14 @@ from core import chat_json, drive_id, graph, graph_all, list_path, read_json, se
 from extract import extract_sections
 
 def libraries():
-    return {"Policy": setting("POLICY_LIBRARY", "Policy Documents"),
-            "Procedure": setting("PROCEDURE_LIBRARY", "Procedure Documents")}
+    """Web addresses of the libraries inside the policy site (setting values may also be list IDs)."""
+    return {"Policy": setting("POLICY_LIBRARY", "PolicyDocuments"),
+            "Procedure": setting("PROCEDURE_LIBRARY", "ProcedureDocuments")}
 
 
 def lookup_lists():
-    return {"dept": setting("DEPARTMENTS_LIST", "Policy Departments"),
-            "cat": setting("CATEGORIES_LIST", "Policy Categories")}
+    return {"dept": setting("DEPARTMENTS_LIST", "Lists/PolicyDepartments"),
+            "cat": setting("CATEGORIES_LIST", "Lists/PolicyCategories")}
 STATUS = {"Published": "Active", "Inactive": "Inactive"}
 
 CHANGES_PROMPT = (

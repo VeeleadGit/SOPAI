@@ -8,7 +8,7 @@ SOPAI is the AI backend (Azure Functions + Azure OpenAI) behind three assistants
 | Management AI | Policy site: same libraries, all versions | `POST /api/management/check` |
 | Procedure AI | Procedure site: Procedures, Procedure Steps | `POST /api/procedure/ask` |
 
-The installer page (opened by the SPFx "Azure setup" button) installs the backend. **The AI only works if the SharePoint lists below exist with
+The Azure portal form (opened by the SPFx "Azure setup" button) installs the backend. **The AI only works if the SharePoint lists below exist with
 these exact internal names, column names and choice values.** The SPFx package owns creating them.
 
 Columns marked **AI** are read by the AI. If one is missing or renamed, that assistant fails or skips documents.
@@ -59,10 +59,14 @@ Other columns are used only by the SPFx app; keep them as you like.
 | `VL_Description` | Multi-line text | |
 | `VL_Active` | Yes/No | |
 
-#### List: `SOPAI Settings` – admins only
-Where the installer page saves the API address and key. Columns: `Title` (row key `aiBackend`) and `SettingValue`
-(Multiple lines of text, **plain text**). Break permission inheritance: site owners only, because the row holds the
-function key. Details: [SPFX-DEPLOY-HANDOVER.md](SPFX-DEPLOY-HANDOVER.md).
+#### List: `Policy Configuration` (web address `Lists/PolicyConfiguration`) – site owners only
+The app saves its API address and key here (rows `apiBaseUrl`, `functionKey`, `functionAppName`,
+`functionAppResourceId`, `templateVersion`, and `azureSetup` last). Columns: `Title` and `VL_Value` (Multiple lines of
+text, plain). Break permission inheritance: site owners only, because a row holds the function key. Details:
+[SPFX-DEPLOY-HANDOVER.md](SPFX-DEPLOY-HANDOVER.md).
+
+The app finds every list by its **web address** in the site: `PolicyDocuments`, `ProcedureDocuments`,
+`Lists/PolicyDepartments`, `Lists/PolicyCategories`, `Lists/PolicyConfiguration`. Keep those addresses.
 
 #### Library: `AI-Processed` – do **not** create it
 The AI creates and fills it (one JSON per document + `catalog.json`). Recommended: SPFx/admin removes normal users'
@@ -70,7 +74,7 @@ access to it; the SPFx app must never write to it.
 
 ### Procedure site (Procedure AI) – optional
 
-Leave the procedure site address empty on the installer page if a customer does not use Procedure AI.
+Leave the procedure site address empty in the portal form if a customer does not use Procedure AI. Web addresses: `Procedures` (library) and `Lists/ProcedureSteps`.
 
 #### Library: `Procedures` (document library)
 
@@ -133,10 +137,10 @@ One row per step, safety check or tool of a procedure revision.
 
 | # | Item | Details |
 |---|---|---|
-| 1 | **"Azure setup" button** | Opens our installer page in a popup; the page installs everything and saves the results in `SOPAI Settings`. Code, URL and settings row: [SPFX-DEPLOY-HANDOVER.md](SPFX-DEPLOY-HANDOVER.md). No `webApiPermissionRequests` needed. |
-| 2 | **Read the settings** | Read the `aiBackend` row of `SOPAI Settings` and call the API with `apiBaseUrl` + header `x-functions-key`. Show "Not set up / Setup not finished / Connected" from `stage`, and a "Check again" button. |
-| 3 | **Key protection** | `SOPAI Settings` readable by site owners only; never put the key in the .sppkg or source code. |
-| 4 | **Setup check** | Done by the installer page. Optional in SPFx: `GET <apiBaseUrl>/setup/check` with the key shows `{ ready, checks: [{ name, ok, detail }] }` for support. |
+| 1 | **"Azure setup" button** | Opens the Azure portal form in a new tab; the deployment installs everything and the app saves its details in `Policy Configuration`. URL, code and rows: [SPFX-DEPLOY-HANDOVER.md](SPFX-DEPLOY-HANDOVER.md). No `webApiPermissionRequests` needed. |
+| 2 | **Read the settings** | Read the `azureSetup`, `apiBaseUrl` and `functionKey` rows of `Policy Configuration`; trust them only when `azureSetup.stage` is `done`. Call the API with `apiBaseUrl` + header `x-functions-key`. Add a "Check again" button. |
+| 3 | **Key protection** | `Policy Configuration` readable by site owners only; never put the key in the .sppkg or source code. |
+| 4 | **Setup check** | Run by the app itself every 5 minutes until it passes. Optional in SPFx: `GET <apiBaseUrl>/setup/check` with the key shows `{ ready, checks: [{ name, ok, detail }] }` for support. |
 | 5 | **Audience filtering** | The AI does not know who may see which document. Send the allowed IDs in `allowedDocumentIds` on `/employee/ask`. |
 | 6 | **Call `/process`** | After Publish / new version / Inactive (Part 2, rule 4). |
 | 7 | **Three chat/assist UIs** | Employee AI chat, Management AI duplicate dialog on "new policy request", Procedure AI technician panel. Request/response formats: [api.md](api.md). |
@@ -145,6 +149,6 @@ One row per step, safety check or tool of a procedure revision.
 ## Part 4 – What we provide to the SPFx team
 
 - This document and [api.md](api.md) (all request/response formats, errors, timeouts).
-- With the template release: `docs/SPFX-DEPLOY-HANDOVER.md` (the Azure setup button: URL, code, settings row,
-  messages) and the installer page `https://veeleadgit.github.io/SOPAI/installer/`.
+- With the template release: `docs/SPFX-DEPLOY-HANDOVER.md` (the Azure setup button URL, code, and the rows the app
+  saves).
 - A test environment URL and test key on request (sent privately, never in this repo).

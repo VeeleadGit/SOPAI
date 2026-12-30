@@ -114,8 +114,8 @@
             "name": "permissionInfo",
             "type": "Microsoft.Common.InfoBox",
             "options": {
-              "style": "Warning",
-              "text": "This deployment creates the Azure resources only. It does not give the app access to SharePoint. After it succeeds, a Global Admin runs infra/site-access.ps1 once per site (see docs/TEMPLATE.md). Easier: use Azure setup in the SOPAI SharePoint app, which does everything including site access."
+              "style": "Info",
+              "text": "Deploy as a Global Administrator: the deployment gives the app the Microsoft Graph permission Sites.Manage.All (read, write and create lists in SharePoint sites). The SPFx lists must already exist on the policy site, including Policy Configuration. About 15 minutes after the deployment the app checks everything and saves its address and key in Policy Configuration (row azureSetup, stage done)."
             }
           }
         ]

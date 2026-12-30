@@ -1,188 +1,180 @@
 # SOPAI: Azure setup from SPFx, handover
 
-**For:** the SPFx team. **From:** the backend team. **Template and installer version:** `v1.0.1`.
+**For:** the SPFx team. **From:** the backend team. **Template version:** `v1.1.0`.
 
 SOPAI is the AI backend behind three assistants: **Employee AI** (answers questions from published policies),
 **Management AI** (checks a new policy request for duplicates) and **Procedure AI** (gives technicians approved steps
-for a machine fault). It runs in the **customer's own Azure subscription**: an Azure Function App, its own Azure OpenAI
-model, storage, Key Vault and monitoring.
+for a machine fault). It runs in the **customer's own Azure subscription**.
 
-The SPFx app does not call Azure itself. Its **"Azure setup"** button opens our installer page. The page signs the
-Global Admin in, installs everything into their Azure subscription, gives the backend access to the policy site (and
-the procedure site, if given) only, and writes the results into the **SOPAI Settings** list. SPFx then re-reads that
-row. Nobody copies anything and nobody runs a script.
+How the setup works:
 
-The same page and the same button work for **every customer tenant**: the button passes the site address and tenant
-ID, so nothing in this document changes per customer.
-
-Who runs it: a **Global Administrator** who is also **Owner** of a **paid** Azure subscription, in the same tenant as
-the site.
+1. The SPFx **"Azure setup"** button opens the Azure portal form in a **new tab** (one fixed URL, same for every
+   customer).
+2. The customer's **Global Administrator**, who is also **Owner of a paid Azure subscription**, fills in the form and
+   clicks **Create**.
+3. The deployment builds everything, gives the app its SharePoint permission and installs the code. Nobody runs a
+   command afterwards.
+4. Within about 15 minutes the app tests SharePoint, every list and column, and the AI model. **Only if everything
+   passes**, it writes its connection details into the site's **Policy Configuration** list, with the row
+   **`azureSetup`** (`"stage": "done"`) written **last**.
+5. The web part reads those rows and shows **Connected**.
 
 ---
 
-## 1. What the admin sees
+## 1. The button
 
-1. **Azure setup** in the web part → popup opens.
-2. **Sign in with Microsoft** → first time only in that tenant: consent screen for **"Contract AI Installer"** (our
-   publisher's installer app, shared by our products) → **Accept** (tick "Consent on behalf of your organization").
-3. Pick **subscription** and **region**, then the SOPAI choices:
-   - short name for the Azure resources (3-12 lowercase letters or digits)
-   - AI model (only models with enough free quota in that region are listed; `gpt-5.4-mini` recommended)
-   - capacity (default 50 thousand tokens per minute, enough for about 100 users)
-   - procedure site address (optional; empty = Procedure AI off)
-   - nightly refresh time (admin's local time)
-4. **Install** → progress for about 10-20 minutes → **"Connected"**. The popup tells the web part, and the web part
-   shows Connected.
+```ts
+const AZURE_SETUP_URL =
+  "https://portal.azure.com/#create/Microsoft.Template/uri/" +
+  "https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.0%2Finfra%2Fazuredeploy.json" +
+  "/createUIDefinitionUri/" +
+  "https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.0%2Finfra%2FcreateUiDefinition.json";
 
-## 2. Fixed values
+private openAzureSetup(): void {
+  window.open(AZURE_SETUP_URL, "_blank", "noopener");
+}
+```
 
-| Name | Value |
+- Show the button to site owners only (convenience; the deployment itself needs a Global Admin).
+- Show the **site address** next to the button with a copy icon (`this.context.pageContext.web.absoluteUrl`): the
+  admin pastes it into the form. The portal cannot pre-fill it.
+- Add a **"Check again"** button that re-reads the Policy Configuration rows (section 4).
+- No `webApiPermissionRequests` are needed. Remove any added earlier.
+
+## 2. What the admin fills in the portal form
+
+| Field | Value |
 |---|---|
-| `INSTALLER_URL` | `https://veeleadgit.github.io/SOPAI/installer/` |
-| `INSTALLER_ORIGIN` | `https://veeleadgit.github.io` |
-| Template version | `v1.0.1` |
-| Settings list / row | `SOPAI Settings` on the policy site, row `Title = "aiBackend"`, JSON in `SettingValue` |
+| Subscription, Resource group, Region | A paid subscription; **Create new** resource group; a region with model quota |
+| Short name | 3-12 lowercase letters or digits (used in the Azure resource names) |
+| AI model, Capacity | Only models available in the region are listed. `gpt-5.4-mini` recommended, capacity 50 |
+| Policy site address | The site the web part runs on, e.g. `https://contoso.sharepoint.com/sites/PolicyAndProcedure` |
+| Procedure site address | Optional. Empty turns Procedure AI off |
+| Nightly refresh | NCRONTAB in UTC; default `0 30 20 * * *` = 02:00 IST |
 
-No `webApiPermissionRequests` are needed for the install. Remove any added earlier for "Windows Azure Service
-Management API" or "Microsoft Graph / Application.Read.All".
+If the portal asks **"Do you trust the authors' code?"**, choose **Yes**, or the model list stays empty.
 
 ## 3. What the SPFx package must create (before the button is used)
 
-On the **policy site** (the site the web part runs on):
+On the **policy site**. The app finds every list by its **web address** inside the site, not by its title.
 
-| List / library | Purpose | Details |
+| List / library | Web address | Required columns |
 |---|---|---|
-| **`SOPAI Settings`** (custom list) | The installer writes the results here | `Title` (built in) + `SettingValue` (Multiple lines of text, **plain text**). **Break inheritance: site owners only** (the row holds the function key) |
-| `Policy Documents` (library, versioning on) | Read by Employee AI and Management AI | Columns: [spfx-requirements.md](spfx-requirements.md) Part 1 |
-| `Procedure Documents` (library, versioning on) | Same | Same columns as Policy Documents |
-| `Policy Departments`, `Policy Categories` (lists) | Lookups read by the AI | `Title` required |
-| `AI-Processed` | **Do not create.** The AI creates and fills it | Recommended: remove normal users' access |
+| Policy Documents (library) | `PolicyDocuments` | `VL_DocumentId`, `VL_Status` (choices `Draft`, `Under Review`, `Pending Approval`, `Published`, `Inactive`), `VL_Version`, `VL_EffectiveDate`, `VL_PublishedOn`, `VL_Department` (lookup), `VL_Category` (lookup) |
+| Procedure Documents (library) | `ProcedureDocuments` | Same as Policy Documents |
+| Policy Departments | `Lists/PolicyDepartments` | `Title` |
+| Policy Categories | `Lists/PolicyCategories` | `Title` |
+| **Policy Configuration** | `Lists/PolicyConfiguration` | `Title`, `VL_Value` (Multiple lines of text, plain). **Site owners only** (it will hold the function key) |
+| AI-Processed | created by the app | **Do not create.** Recommended: remove normal users' access after it appears |
 
-On the **procedure site** (only if Procedure AI is used): `Procedures` (library) and `Procedure Steps` (list), exact
-columns in [spfx-requirements.md](spfx-requirements.md) Part 1.
+On the **procedure site** (only if Procedure AI is used): `Procedures` (library) and `Lists/ProcedureSteps`, columns
+in [spfx-requirements.md](spfx-requirements.md) Part 1. Missing procedure lists do not block the setup; Procedure AI
+stays off until they exist.
 
-At the end of the install the page runs the backend's setup check, which reports any missing list or column by name.
+Checked on the test site `/sites/PolicyAndProcedure`: every list and column above exists except the procedure lists.
 
-## 4. Code
+## 4. The rows the app writes in Policy Configuration
 
-```ts
-const INSTALLER_URL = "https://veeleadgit.github.io/SOPAI/installer/";
-const INSTALLER_ORIGIN = "https://veeleadgit.github.io";
+`Title` = row name, `VL_Value` = value. The app only adds or updates these rows; it never touches other rows.
 
-private openSetup(): void {
-  const url = `${INSTALLER_URL}?site=${encodeURIComponent(this.context.pageContext.web.absoluteUrl)}`
-            + `&tenant=${this.context.pageContext.aadInfo.tenantId}`;
-  const popup = window.open(url, "installer", "width=760,height=860");
-  if (!popup) { this.showMessage("Allow pop-ups for this site, then try again."); return; }
-  const onMessage = (e: MessageEvent) => {
-    if (e.origin !== INSTALLER_ORIGIN || e.data?.type !== "installer-result") return;
-    window.removeEventListener("message", onMessage);
-    this.reloadSettings();                    // read the SOPAI Settings row; never use values from the message
-    if (e.data.status === "done") popup.close();
-  };
-  window.addEventListener("message", onMessage);
-}
-```
-
-- Open it from the **policy site**: the page uses that site as the policy site.
-- Show the button only to site admins (convenience; the page itself refuses non-admins).
-- Add a **"Check again"** button that calls `reloadSettings()`: if the popup was closed, the row still has the latest
-  state.
-- The message the page sends is `{ type: "installer-result", status: "done" | "failed", version, message }`. It never
-  contains the key or URLs: always read them from the list.
-
-## 5. The settings row (`SettingValue`)
+| Title | VL_Value |
+|---|---|
+| `apiBaseUrl` | `https://func-<short name>-<suffix>.azurewebsites.net/api` |
+| `functionKey` | The function key (secret) |
+| `functionAppName` | `func-<short name>-<suffix>` |
+| `functionAppResourceId` | `/subscriptions/…/resourceGroups/…/providers/Microsoft.Web/sites/…` |
+| `templateVersion` | `v1.1.0` |
+| **`azureSetup`** (written **last**) | JSON, below |
 
 ```json
 {
-  "stage": "deploying | granted | done",
-  "subscriptionId": "…",
-  "resourceGroup": "rg-sopai-<short name>",
-  "deploymentName": "sopai-20270105101500",
-  "templateVersion": "v1.0.1",
+  "stage": "done",
   "apiBaseUrl": "https://func-<short name>-<suffix>.azurewebsites.net/api",
-  "functionKey": "…",
   "functionAppName": "func-<short name>-<suffix>",
-  "functionAppResourceId": "/subscriptions/…/resourceGroups/…/providers/Microsoft.Web/sites/…",
-  "procedureAiEnabled": true,
-  "installedOn": "…",
-  "updatedOn": "…"
+  "templateVersion": "v1.1.0",
+  "procedureAiEnabled": false,
+  "installedOn": "2026-12-30T15:49:00+00:00",
+  "updatedOn": "2026-12-30T15:49:00+00:00"
 }
 ```
 
-| `stage` | Show |
+| What the web part finds | Show |
 |---|---|
-| no row | "Not set up" + Azure setup button |
-| `deploying`, `granted` | "Setup not finished" + "Open setup again" (the page resumes) |
-| `done` | "Connected (v1.0.1)" |
+| No `azureSetup` row | "Not set up" + Azure setup button. If the admin deployed less than 15-20 minutes ago: "Setting up, check again in a few minutes" |
+| `azureSetup.stage` = `saving` | "Updating…" (the app is rewriting the values; read again shortly) |
+| `azureSetup.stage` = `done` | "Connected (`templateVersion`)". Read `apiBaseUrl` and `functionKey` |
 
-**Calling the AI** once `stage` is `done`: `POST {apiBaseUrl}/<route>` with header `x-functions-key: {functionKey}`
-and a JSON body. Full request/response formats: [api.md](api.md).
+**Only trust the values when `stage` is `done`.** On an update the app first sets `stage` to `saving`, rewrites the
+values, then sets `done` again.
+
+**Your existing rows:** the test site already has SPFx rows `AiMode` (`mock`), `AiAskUrl`, `AiCheckUrl`,
+`AiProcessUrl`, `AiTestFunctionKey`, `AiAgentSetupStatus`. The backend does **not** write those. Either read the rows
+above instead, or map them:
+
+| Your row | Take from |
+|---|---|
+| `AiAskUrl` | `apiBaseUrl` + `/employee/ask` |
+| `AiCheckUrl` | `apiBaseUrl` + `/management/check` |
+| `AiProcessUrl` | `apiBaseUrl` + `/process` |
+| `AiTestFunctionKey` | `functionKey` |
+| `AiMode`, `AiAgentSetupStatus` | Your values (e.g. live / completed) when `azureSetup.stage` is `done` |
+
+If you prefer the backend to fill your rows directly, send us the exact values you expect in `AiMode` and
+`AiAgentSetupStatus`.
+
+## 5. Calling the AI
+
+`POST {apiBaseUrl}/<route>` with header `x-functions-key: {functionKey}` and a JSON body. Full formats: [api.md](api.md).
 
 | Assistant | Route | Use |
 |---|---|---|
-| Employee AI | `employee/ask` | Chat; send `allowedDocumentIds` for audience filtering |
-| Management AI | `management/check` | Duplicate check on "new policy request" |
-| Procedure AI | `procedure/ask` | Technician panel; hide it when `procedureAiEnabled` is `false` |
-| Processing | `process` | Call after Publish / new version / Inactive |
+| Employee AI | `employee/ask` | Chat: `{"question": "...", "allowedDocumentIds": [...]}` (optional audience filter) |
+| Management AI | `management/check` | `{"title", "type": "Policy|Procedure", "department", "description"}` |
+| Procedure AI | `procedure/ask` | Hide it when `procedureAiEnabled` is `false` |
+| Processing | `process` | Call after Publish / new version / Inactive (also runs nightly) |
 
-**The key:** stored in the `SOPAI Settings` row, so the list must be readable by **site owners only**. Anyone who can
-read the key can call the AI API. Never put it in the .sppkg or source code.
+Calls without the key or with a wrong key get **401**. Bad input gets **400** with a plain message.
 
-## 6. Stages the page runs
+**The key:** anyone who can read Policy Configuration can call the AI API. Keep that list **site owners only**, and
+never put the key in the .sppkg or source code. A later version can replace the key with Entra ID sign-in.
 
-| Stage | What happens | Done when |
+## 6. What happens after Create (for support)
+
+| Step | Who | Time |
 |---|---|---|
-| 1. Sign in + consent | Global Admin signs in; the page checks the admin role | Admin role confirmed |
-| 2. Prepare subscription | Registers the Azure providers it needs, creates `rg-sopai-<short name>` | Registered |
-| 3. Deploy | Creates the Azure resources and installs the code (5-10 min). Saves `stage: deploying` first, so a closed popup resumes | `Succeeded` |
-| 4. Site access | Gives the app `Sites.Selected` + **manage** on the policy site and **read** on the procedure site. No other site | Granted (`stage: granted`) |
-| 5. Ready | Polls the backend's setup check (permissions take 5-10 min) | `ready: true` |
-| 6. First read | Reads the existing documents once (large libraries finish in the nightly run) | Done or deferred |
-| 7. Save | Writes the row above, tells the web part | `stage: done` |
+| Azure resources, AI model, code install | Azure deployment | 5-15 min |
+| SharePoint permission `Sites.Manage.All` for the app | The deployment (needs the Global Admin) | Included |
+| Checks: site, every list and column, AI-Processed library (created if missing), AI model | The app, every 5 min until all pass | Usually the first run |
+| Save the rows, `azureSetup` last | The app | Right after the checks pass |
 
-Every stage is safe to run again: running setup on a finished install changes nothing.
+If the rows never appear: the **Outputs** of the deployment show `setupCheckUrl`. Opening it with the function key
+(Azure portal → the Function App → App keys) lists exactly which check fails, e.g. a missing list or column.
 
-## 7. Messages the page may show
+**What `Sites.Manage.All` allows:** the app can read and write items and files, and create lists and libraries, in the
+tenant's SharePoint sites. It uses it only for the sites given in the form. It cannot change permissions or delete
+sites.
 
-| Message | Meaning / what to tell the admin |
-|---|---|
-| Open this page from the Azure setup button in the SharePoint app | Opened without `site`/`tenant`, or with bad values |
-| Only a Global Administrator can run this setup. Nothing was changed | Wrong person |
-| Consent screen blocked / "needs admin approval" | The tenant blocks app consent: approve "Contract AI Installer" in Entra admin center → Enterprise applications, then retry |
-| You signed in to a different organisation than this SharePoint site | Wrong account |
-| The list "SOPAI Settings" is missing on this site | Install or update the SPFx app first; nothing was changed |
-| You must be Owner of the Azure subscription / no active subscription | Contributor is not enough; free trials have no model quota |
-| No model has enough free quota in this region | Pick another region or lower the capacity |
-| Microsoft blocked creating Azure OpenAI in this subscription | Azure support request with the tracking ID, or another subscription |
-| A resource with this short name already exists or was deleted in the last 48 hours | Choose another short name |
-| The code install failed because permissions were still spreading | Open Azure setup again: it resumes |
-| Installed, but not ready yet. … | Lists the failing checks (missing list/column, permission still spreading); open setup again later |
-| This deployment cannot be trusted … Nothing was granted | The saved resume details were changed; start a new install |
+## 7. Updating and uninstalling
 
-## 8. Updating and uninstalling
+- **Update:** the admin opens the new version's button URL and deploys into the **same resource group with the same
+  short name**. The app rewrites the rows (`saving` → `done`).
+- **Uninstall:** delete the resource group in the Azure portal, then delete the six rows above. SharePoint lists and
+  the AI-Processed library stay. Reusing the same short name within 48 hours may fail (the deleted Azure OpenAI
+  resource is kept that long).
 
-- **Update:** the same button after we publish a new version. It updates the same resource group and keeps the row.
-- **Uninstall:** delete the resource group in the Azure portal, then delete the `aiBackend` row. SharePoint lists and
-  the `AI-Processed` library stay. Reinstalling with the same short name within 48 hours may fail (the deleted Azure
-  OpenAI resource is kept that long).
+## 8. Test checklist (please report back)
 
-## 9. Test checklist (please report the results back)
-
-- [ ] Global Admin: consent → install → Connected; the row holds the values above.
-- [ ] Non-admin: the page refuses, nothing created.
-- [ ] `SOPAI Settings` missing: the page says so before changing anything.
-- [ ] Close the popup during install; "Open setup again" resumes.
-- [ ] Pop-ups blocked: the clear message shows.
-- [ ] Run setup again on a finished install: still Connected, nothing duplicated.
+- [ ] Button opens the portal form in a new tab.
+- [ ] Global Admin deploys → within about 20 minutes the six rows exist and `azureSetup.stage` is `done`.
+- [ ] Web part shows Connected and the Employee AI answers with the saved key.
+- [ ] A missing list (e.g. Policy Categories renamed): no rows are written; the setup check names the list.
+- [ ] Deploying again into the same resource group: rows updated, nothing duplicated.
 - [ ] Empty procedure site: `procedureAiEnabled` is `false`, Procedure AI panel hidden.
-- [ ] `POST {apiBaseUrl}/employee/ask` works with the saved key.
 
-Report: which items passed, the exact text of any message, and how long the install took.
+## 9. Tested by the backend team (30 Dec 2026, test site `/sites/PolicyAndProcedure`)
 
-## 10. Not yet verified by the backend team
+Passed: deployment with the Graph permission, all checks, AI-Processed created by the app, rows saved with
+`azureSetup` last, saved key matches the real key, second run changes nothing, Employee AI and Management AI on dummy
+policies, 401 without a key. Dummy data was deleted afterwards.
 
-- A full install through the page in a customer-like tenant (sign-in, consent, deploy, site access, save).
-- That SharePoint accepts the `manage` site role directly; the page falls back to "create with write, then raise to
-  manage" if not.
-- Resume after closing the popup.
+Not yet verified: Procedure AI on a real procedure site (the test site has no procedure lists).
