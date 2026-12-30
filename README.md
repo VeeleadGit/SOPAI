@@ -17,7 +17,7 @@ deployment grants the app its SharePoint permission; about 15 minutes later the 
 model and saves its address and key in the site's **Policy Configuration** list (row `azureSetup`, stage `done`).
 No command to run.
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.1%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.1%2Finfra%2FcreateUiDefinition.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.2%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.2%2Finfra%2FcreateUiDefinition.json)
 
 If the portal asks "Do you trust the authors' code?", choose **Yes**. Full guide: [docs/TEMPLATE.md](docs/TEMPLATE.md).
 

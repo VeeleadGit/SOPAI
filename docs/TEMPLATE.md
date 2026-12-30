@@ -82,7 +82,7 @@ client secret is created in your tenant.
 1. Change the code in `src/` or the template in `infra/main.bicep`.
 2. Set the version and rebuild:
    ```
-   node scripts/template.js v1.1.1
+   node scripts/template.js v1.1.2
    ```
    This pins `infra/release.json` to the tag, rebuilds `infra/azuredeploy.json` and prints the Deploy link.
 3. Check both paths (with and without a procedure site):
@@ -92,7 +92,7 @@ client secret is created in your tenant.
    then `what-if` the same way. Then one real install into a test resource group on a test site.
 4. Commit, then tag and push:
    ```
-   git tag v1.1.1 && git push origin main v1.1.1
+   git tag v1.1.2 && git push origin main v1.1.2
    ```
 5. Wait for the **release** workflow: it checks the pins and the client ID, builds `app.zip`, attaches it to the
    GitHub release. Only then send links.

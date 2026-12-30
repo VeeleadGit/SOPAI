@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "14795439977143389239"
+      "templateHash": "7881365992418425382"
     }
   },
   "parameters": {
@@ -86,15 +86,15 @@
   "variables": {
     "$fxv#0": {
       "repo": "VeeleadGit/SOPAI",
-      "tag": "v1.1.1"
+      "tag": "v1.1.2"
     },
     "$fxv#1": {
       "repo": "VeeleadGit/SOPAI",
-      "tag": "v1.1.1"
+      "tag": "v1.1.2"
     },
     "$fxv#2": {
       "repo": "VeeleadGit/SOPAI",
-      "tag": "v1.1.1"
+      "tag": "v1.1.2"
     },
     "release": "[variables('$fxv#0')]",
     "policyParts": "[split(trim(parameters('policySiteUrl')), '/')]",

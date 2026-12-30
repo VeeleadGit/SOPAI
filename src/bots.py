@@ -50,10 +50,9 @@ def _only_fields(body, allowed):
 
 
 def _catalog():
+    """Documents processed so far. Empty before the first processing run (new install): bots answer 'not found'."""
     catalog = read_json("catalog.json")
-    if not catalog:
-        raise RuntimeError("catalog.json not found; run processing first")
-    return catalog["documents"]
+    return (catalog or {}).get("documents", [])
 
 
 def _pick(prompt, request, docs, limit):
@@ -116,7 +115,7 @@ def management_check(body):
 
     docs = _catalog()  # all statuses, all versions
     catalog = [{k: d[k] for k in ("documentId", "title", "type", "department", "status", "version", "summary")} for d in docs]
-    ids = _pick(SHORTLIST_PROMPT, request, catalog, 8)
+    ids = _pick(SHORTLIST_PROMPT, request, catalog, 8) if catalog else []
     documents = {i: d for i in ids if (d := read_json(f"{i}.json"))}
     matches = []
     if documents:
