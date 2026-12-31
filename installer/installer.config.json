@@ -1,0 +1,91 @@
+{
+  "product": "SOPAI",
+  "clientId": "6a7a0baf-5f18-48dc-bb43-dce9b83d36fa",
+  "templateUrl": "https://raw.githubusercontent.com/VeeleadGit/SOPAI/v1.2.0/infra/azuredeploy.json",
+  "templateVersion": "v1.2.0",
+  "graphScopes": [
+    "https://graph.microsoft.com/User.Read",
+    "https://graph.microsoft.com/Application.Read.All",
+    "https://graph.microsoft.com/AppRoleAssignment.ReadWrite.All",
+    "https://graph.microsoft.com/Sites.FullControl.All"
+  ],
+  "providers": [
+    "Microsoft.Storage",
+    "Microsoft.Web",
+    "Microsoft.Insights",
+    "Microsoft.OperationalInsights",
+    "Microsoft.CognitiveServices",
+    "Microsoft.KeyVault",
+    "Microsoft.ManagedIdentity",
+    "Microsoft.AlertsManagement"
+  ],
+  "appRole": "Sites.Selected",
+  "removeAppRoles": [
+    "Sites.ReadWrite.All",
+    "Sites.Manage.All",
+    "Sites.FullControl.All"
+  ],
+  "siteRole": "write",
+  "procedureSiteRole": "read",
+  "aiLibrary": "AI-Processed",
+  "lists": {
+    "PolicyDocuments": [
+      "VL_DocumentId",
+      "VL_Status",
+      "VL_Version",
+      "VL_EffectiveDate",
+      "VL_PublishedOn",
+      "VL_Department",
+      "VL_Category"
+    ],
+    "ProcedureDocuments": [
+      "VL_DocumentId",
+      "VL_Status",
+      "VL_Version",
+      "VL_EffectiveDate",
+      "VL_PublishedOn",
+      "VL_Department",
+      "VL_Category"
+    ],
+    "Lists/PolicyDepartments": [
+      "Title"
+    ],
+    "Lists/PolicyCategories": [
+      "Title"
+    ],
+    "Lists/PolicyConfiguration": [
+      "Title",
+      "VL_Value"
+    ]
+  },
+  "procedureLists": {
+    "Procedures": [
+      "PI_DocId",
+      "PI_Revision",
+      "PI_Lifecycle",
+      "PI_Equipment",
+      "PI_DocType",
+      "PI_Criticality"
+    ],
+    "Lists/ProcedureSteps": [
+      "PI_StepId",
+      "PI_ProcedureId",
+      "PI_Revision",
+      "PI_RowType",
+      "PI_StepNo",
+      "PI_DisplayOrder",
+      "PI_Section",
+      "PI_Description",
+      "PI_ExpectedResult",
+      "PI_Warning",
+      "PI_ReadingJson",
+      "PI_RulesJson",
+      "PI_Approved"
+    ]
+  },
+  "settings": {
+    "list": "Lists/PolicyConfiguration",
+    "keyColumn": "Title",
+    "valueColumn": "VL_Value"
+  }
+}
