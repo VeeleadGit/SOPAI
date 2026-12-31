@@ -8,7 +8,7 @@ SOPAI is the AI backend (Azure Functions + Azure OpenAI) behind three assistants
 | Management AI | Policy site: same libraries, all versions | `POST /api/management/check` |
 | Procedure AI | Procedure site: Procedures, Procedure Steps | `POST /api/procedure/ask` |
 
-The Azure portal form (opened by the SPFx "Azure setup" button) installs the backend. **The AI only works if the SharePoint lists below exist with
+The setup page (opened by the SPFx "Azure setup" button) installs the backend and checks these lists before creating anything. **The AI only works if the SharePoint lists below exist with
 these exact internal names, column names and choice values.** The SPFx package owns creating them.
 
 Columns marked **AI** are read by the AI. If one is missing or renamed, that assistant fails or skips documents.
@@ -74,7 +74,7 @@ access to it; the SPFx app must never write to it.
 
 ### Procedure site (Procedure AI) – optional
 
-Leave the procedure site address empty in the portal form if a customer does not use Procedure AI. Web addresses: `Procedures` (library) and `Lists/ProcedureSteps`.
+Leave the procedure site empty on the setup page if a customer does not use Procedure AI. Web addresses: `Procedures` (library) and `Lists/ProcedureSteps`.
 
 #### Library: `Procedures` (document library)
 
@@ -137,7 +137,7 @@ One row per step, safety check or tool of a procedure revision.
 
 | # | Item | Details |
 |---|---|---|
-| 1 | **"Azure setup" button** | Opens the Azure portal form in a new tab; the deployment installs everything and the app saves its details in `Policy Configuration`. URL, code and rows: [SPFX-DEPLOY-HANDOVER.md](SPFX-DEPLOY-HANDOVER.md). No `webApiPermissionRequests` needed. |
+| 1 | **"Azure setup" button** | Opens the setup page in a pop-up (`?site=&tenant=`); the page installs everything and the app saves its details in `Policy Configuration`. Pop-up code, message and rows: [SPFX-DEPLOY-HANDOVER.md](SPFX-DEPLOY-HANDOVER.md). No `webApiPermissionRequests` needed. |
 | 2 | **Read the settings** | Read the `azureSetup`, `apiBaseUrl` and `functionKey` rows of `Policy Configuration`; trust them only when `azureSetup.stage` is `done`. Call the API with `apiBaseUrl` + header `x-functions-key`. Add a "Check again" button. |
 | 3 | **Key protection** | `Policy Configuration` readable by site owners only; never put the key in the .sppkg or source code. |
 | 4 | **Setup check** | Run by the app itself every 5 minutes until it passes. Optional in SPFx: `GET <apiBaseUrl>/setup/check` with the key shows `{ ready, checks: [{ name, ok, detail }] }` for support. |

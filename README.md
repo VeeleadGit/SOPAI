@@ -11,33 +11,30 @@ each document becomes one JSON file (full current version + change notes of olde
 
 ## Install
 
-The **Azure setup** button in the SOPAI SharePoint web part (or the button below) opens the Azure portal form. A
-**Global Administrator** who is **Owner of a paid Azure subscription** fills it in and clicks **Create**. When it
-finishes, the admin copies **`grantCommand`** from the deployment's Outputs and pastes it once into
-[Azure Cloud Shell](https://shell.azure.com): that gives the app its SharePoint permission (Microsoft only allows
-Graph permissions from Azure CLI, not from the portal form). About 15 minutes later the app checks every list and
-the AI model and saves its address and key in the site's **Policy Configuration** list (row `azureSetup`, stage
-`done`).
-
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.3%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FSOPAI%2Fv1.1.3%2Finfra%2FcreateUiDefinition.json)
-
-If the portal asks "Do you trust the authors' code?", choose **Yes**. Full guide: [docs/TEMPLATE.md](docs/TEMPLATE.md).
+The **Azure setup** button in the SOPAI SharePoint web part opens the setup page
+(`https://veeleadgit.github.io/SOPAI/installer/?site=<site address>&tenant=<tenant ID>`). A **Global Administrator**
+who is **Owner of a paid Azure subscription** signs in, chooses subscription, region and model, and clicks
+**Install**. The page creates the Azure resources, gives the app access to that one SharePoint site, installs the app
+and waits until it has tested SharePoint and the AI model. The app then saves its address and key in the site's
+**Policy Configuration** list (row `azureSetup`, stage `done`). No command or script. Full guide:
+[docs/TEMPLATE.md](docs/TEMPLATE.md).
 
 ## For the SPFx team
 
 - [docs/spfx-requirements.md](docs/spfx-requirements.md) – SharePoint lists, columns and rules the AI needs, and what the SPFx app must provide.
 - [docs/api.md](docs/api.md) – request/response formats for all endpoints.
-- [docs/SPFX-DEPLOY-HANDOVER.md](docs/SPFX-DEPLOY-HANDOVER.md) – the "Azure setup" button: URL, code, and the rows the app saves in Policy Configuration.
+- [docs/SPFX-DEPLOY-HANDOVER.md](docs/SPFX-DEPLOY-HANDOVER.md) – the "Azure setup" button: pop-up code, the setup page, and the rows the app saves in Policy Configuration.
 
 ## Repository layout
 
 ```
 src/        Azure Functions code (function_app.py, bots.py, procedure_bot.py, processing.py, extract.py, core.py)
-infra/      Bicep template (with the Graph permission), compiled azuredeploy.json, portal form, release.json
-scripts/    template.js – set version, rebuild, print the Deploy link
-installer/  older installer page (not used since v1.1.0)
-.github/    release workflow – builds app.zip on a v* tag
-docs/       SPFx requirements, API, template plan
+infra/      Bicep template (Azure resources only), compiled azuredeploy.json, release.json
+installer/  the setup page (GitHub Pages), opened by the SPFx "Azure setup" button
+scripts/    template.js: set version, rebuild, print the setup page address
+tests/      browser test of the setup page (simulated Azure and Graph), app access tests
+.github/    release workflow: builds app.zip and publishes the setup page on a v* tag
+docs/       SPFx handover and requirements, API, customer guide, test report
 ```
 
 ## Settings the function reads (set by the template)

@@ -16,9 +16,9 @@ PROCEDURE_COLUMNS = ["PI_DocId", "PI_Revision", "PI_Lifecycle", "PI_Equipment", 
 STEP_COLUMNS = ["PI_StepId", "PI_ProcedureId", "PI_Revision", "PI_RowType", "PI_StepNo", "PI_DisplayOrder",
                 "PI_Section", "PI_Description", "PI_ExpectedResult", "PI_Warning", "PI_ReadingJson", "PI_RulesJson",
                 "PI_Approved"]
-PERMISSION_HINT = ("SharePoint permission (Sites.Manage.All) is not active yet. A Global Administrator must run the "
-                   "grantCommand from the deployment outputs once in Azure Cloud Shell (https://shell.azure.com). "
-                   "After that it can take up to 15 minutes; the app checks again every 5 minutes by itself.")
+PERMISSION_HINT = ("SharePoint access (Sites.Selected on this site) is not active yet. Open Azure setup from the "
+                   "SOPAI SharePoint app again as a Global Administrator: it gives the access and continues. "
+                   "New access can take a few minutes; the app checks again every 5 minutes by itself.")
 
 
 def config_list():
@@ -89,7 +89,7 @@ def setup_check():
         except Exception as e:  # noqa: BLE001
             detail = _explain(e)
             if isinstance(e, HttpError) and e.code == 403:
-                detail = "Cannot create the AI-Processed library. " + PERMISSION_HINT
+                detail = "The AI-Processed library is missing or cannot be opened. " + PERMISSION_HINT
             checks.append({"name": f"Library: {ai_library()}", "ok": False, "detail": detail})
 
     # Procedure site (optional)

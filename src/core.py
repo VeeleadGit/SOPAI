@@ -178,7 +178,7 @@ def ai_library():
 
 
 def ai_drive():
-    """Drive of the AI-Processed library; creates the library on first use (Sites.Manage.All)."""
+    """Drive of the AI-Processed library. The setup page creates it; the app creates it only if it may (older installs)."""
     name = ai_library()
     try:
         return drive_id(name)

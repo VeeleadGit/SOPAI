@@ -3,50 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://login.microsoftonline.com https://management.azure.com https://graph.microsoft.com https://*.azurewebsites.net; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self' https://login.microsoftonline.com https://management.azure.com https://graph.microsoft.com https://*.azurewebsites.net; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>SOPAI: Azure setup</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="installer.css">
 </head>
 <body>
+<header>
+  <h1>SOPAI Policy &amp; Procedure AI</h1>
+  <p>Azure setup <span id="version"></span></p>
+</header>
 <main>
-  <header>
-    <h1 id="product">Azure setup</h1>
-    <p id="site" class="muted"></p>
-  </header>
+  <p class="site">SharePoint site <code id="site">not given</code></p>
+  <p id="message" role="alert" hidden></p>
 
-  <section id="step-signin">
-    <p>Installs the SOPAI assistants (Employee AI, Management AI, Procedure AI) into your own Azure subscription and
-      connects them to this SharePoint site.</p>
-    <p>Sign in as a <strong>Global Administrator</strong> who is also <strong>Owner</strong> of a paid Azure
-      subscription. The first time, Microsoft asks you to approve the installer for your organisation.</p>
+  <section id="step-signin" hidden>
+    <h2>Sign in</h2>
+    <p>Use an account that is <strong>Global Administrator</strong> and <strong>Owner of a paid Azure subscription</strong>.
+      The first time, Microsoft asks you to approve &ldquo;Contract AI Installer&rdquo; for your organisation.</p>
     <button id="signin" type="button">Sign in with Microsoft</button>
   </section>
 
   <section id="step-choose" hidden>
-    <label>Azure subscription <select id="subscription"></select></label>
-    <label>Region <select id="region"></select></label>
-    <div id="project-choices"></div>
-    <div id="summary">
-      <p><strong>Install will:</strong></p>
-      <ul>
-        <li>create a new resource group <code>rg-sopai-&lt;short name&gt;</code> with a Function App, Azure OpenAI,
-          storage, Key Vault and monitoring (about 10 minutes)</li>
-        <li>give the app access to <strong>this SharePoint site</strong> (manage) and the procedure site, if given
-          (read only). No other site, mailbox or user data</li>
-        <li>save the API address and key in this site's <code>SOPAI Settings</code> list (admins only)</li>
-      </ul>
+    <h2>Choose where to install</h2>
+    <div id="resume-box" hidden>
+      <p>An install was started earlier in <code id="resume-group"></code> and did not finish.</p>
+      <button id="resume" type="button" class="secondary">Continue that install</button>
     </div>
-    <button id="install" type="button">Install</button>
-    <button id="resume" type="button" hidden>Resume the unfinished install</button>
+    <form id="form" novalidate>
+      <label for="subscription">Azure subscription</label>
+      <select id="subscription"></select>
+      <label for="region">Region</label>
+      <select id="region"></select>
+      <label for="model">AI model</label>
+      <select id="model" aria-describedby="model-help"></select>
+      <p id="model-help" class="help">Only models your subscription can use in this region.</p>
+      <label for="name">Short name</label>
+      <input id="name" value="sopai" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="name-help">
+      <p id="name-help" class="help">3 to 12 lowercase letters or digits. The resource group will be <code id="group"></code>.</p>
+      <label for="procedure">Procedure site (optional)</label>
+      <input id="procedure" type="url" autocomplete="off" spellcheck="false" placeholder="https://contoso.sharepoint.com/sites/Procedures" aria-describedby="procedure-help">
+      <p id="procedure-help" class="help">Leave empty to turn Procedure AI off. The app only reads this site.</p>
+      <label for="time">Nightly refresh time</label>
+      <input id="time" type="time" value="02:00" aria-describedby="time-help">
+      <p id="time-help" class="help">Your local time. The app re-reads changed documents once a night.</p>
+
+      <h3>What Install does</h3>
+      <dl>
+        <dt>Azure</dt><dd>Creates the resource group with a Function App, Azure OpenAI, storage, Key Vault and logs. Your subscription pays for them.</dd>
+        <dt>SharePoint</dt><dd>Gives the app read and write access to this one site (and read access to the procedure site, if given), and no other site. Adds the AI-Processed library to this site.</dd>
+        <dt>Saved here</dt><dd>The app tests SharePoint and the AI model, then writes its address and key to this site&rsquo;s Policy Configuration list.</dd>
+      </dl>
+      <button id="install" type="submit">Install</button>
+    </form>
   </section>
 
   <section id="step-progress" hidden>
-    <ol id="stages"></ol>
+    <h2 id="progress-title" tabindex="-1">Installing</h2>
+    <p id="progress-note">About 15 to 25 minutes. Keep this window open.</p>
+    <ol id="stages" aria-live="polite"></ol>
   </section>
-
-  <p id="message" role="status"></p>
 </main>
 <script type="module" src="installer.js"></script>
 </body>

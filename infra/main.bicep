@@ -33,6 +33,9 @@ param nightlySchedule string = '0 30 20 * * *'
 @description('Address of the installer page, allowed by CORS so it can run the setup check.')
 param installerOrigin string = 'https://veeleadgit.github.io'
 
+@description('False on the first pass: the setup page gives the app SharePoint access first, then deploys again with true. The app must never start before it has access, or Azure keeps its old sign-in (without access) for hours.')
+param installCode bool = true
+
 @description('Code package. Fixed per template version; do not change.')
 param packageUri string = 'https://github.com/${loadJsonContent('release.json').repo}/releases/download/${loadJsonContent('release.json').tag}/app.zip'
 
@@ -252,14 +255,14 @@ resource rKeys 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 // ---------------------------------------------------------------- code install
-resource code 'Microsoft.Web/sites/extensions@2024-04-01' = {
+resource code 'Microsoft.Web/sites/extensions@2024-04-01' = if (installCode) {
   parent: func
   name: 'onedeploy'
   properties: { packageUri: packageUri, remoteBuild: false }
   dependsOn: [ rBlob, rQueue, rTable, rDeployBlob, rKeys, container ]
 }
 
-// ---------------------------------------------------------------- outputs (portal final page + SPFx installer)
+// ---------------------------------------------------------------- outputs (read by the setup page)
 @description('Base address of the AI API. Save in the SPFx AI settings.')
 output apiBaseUrl string = 'https://${func.properties.defaultHostName}/api'
 @description('GET with header x-functions-key; ready=true when everything works.')
@@ -268,7 +271,7 @@ output setupCheckUrl string = 'https://${func.properties.defaultHostName}/api/se
 output functionAppName string = func.name
 @description('Function App resource ID (used to read the function key).')
 output functionAppResourceId string = func.id
-@description('Object ID of the app identity (gets Sites.Manage.All from grantCommand).')
+@description('Object ID of the app identity (the setup page gives it Sites.Selected on the policy site).')
 output grantTo string = principalId
 @description('Same as grantTo (for support).')
 output managedIdentityObjectId string = principalId
@@ -276,9 +279,5 @@ output managedIdentityObjectId string = principalId
 output procedureAiEnabled bool = hasProcedure
 @description('Where to find the function key in the portal.')
 output keyLocation string = 'Azure portal > ${func.name} > Functions > App keys > default'
-@description('Run once in Azure Cloud Shell (shell.azure.com, Bash or PowerShell) as a Global Administrator: gives the app SharePoint access (Microsoft Graph Sites.Manage.All), then restarts the app so it picks the permission up at once.')
-output grantCommand string = 'az deployment group create -g ${resourceGroup().name} -n sopai-grant --template-uri https://raw.githubusercontent.com/${release.repo}/${release.tag}/infra/grant.json -p principalId=${principalId} && az functionapp restart -g ${resourceGroup().name} -n ${func.name}'
-@description('What to do after the deployment.')
-output nextSteps string = 'One step: open https://shell.azure.com as a Global Administrator and run grantCommand (shown above). Within about 15 minutes the app checks SharePoint, every list and the AI model, then saves its address and key in the site list Policy Configuration (row azureSetup, stage done, written last).'
 @description('Template release tag.')
 output templateVersion string = release.tag
