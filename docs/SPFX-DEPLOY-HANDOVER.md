@@ -1,6 +1,6 @@
 # SOPAI: Azure setup from SPFx, handover
 
-**For:** the SPFx team. **From:** the backend team. **Template version:** `v1.2.0`.
+**For:** the SPFx team. **From:** the backend team. **Agent version of this guide:** [SPFX-AGENT-GUIDE.md](SPFX-AGENT-GUIDE.md). **Template version:** `v1.2.0`.
 
 SOPAI is the AI backend behind three assistants: **Employee AI** (answers questions from published policies),
 **Management AI** (checks a new policy request for duplicates) and **Procedure AI** (gives technicians approved steps
